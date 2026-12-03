@@ -124,4 +124,4 @@ lua/
 
 本仓库包含基于 [RemorseISM](https://steamcommunity.com/sharedfiles/filedetails/?id=3759394449)（AGPL-3.0）修改的代码（抑郁 / 恐慌免疫包装），修改说明见 [NOTICE.md](NOTICE.md)。
 
-第三方内容（Z-City、模型包、waz 武器包等）**不随本仓库分发**，版权归各自作者所有。
+第三方内容（Z-City，模型包，网上找到的并经我2次修改的语音等）**不随本仓库分发**，版权归各自作者所有。
