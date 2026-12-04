@@ -268,8 +268,10 @@ if SERVER then
 			dmgInfo:ScaleDamage(def.blockedKeep)
 		end
 
+		-- 未击穿：冲击力按该兵种的 impact 值削减（与 blunt 同值；未填则回退 0.4）
+		local impactMul = def and (def.impact or def.blunt) or 0.4
 		dmgInfo:SetDamageType(DMG_CLUB)
-		dmgInfo:SetDamageForce(dmgInfo:GetDamageForce() * 0.4)
+		dmgInfo:SetDamageForce(dmgInfo:GetDamageForce() * impactMul)
 		return 0.9
 	end
 

@@ -111,7 +111,8 @@ MTFHD.ARMOR_DEFS["MTFNU7MachineGunner"] = {
 
 	rating     = 22,   -- 躯干 / 颈 / 腹部 / 骨盆
 	headRating = 16,   -- 头部（含面部，单一盒子）
-	blunt      = 0.78, -- 钝伤吸收 22%（伤害保留 78%）
+	blunt      = 0.70, -- 钝伤吸收 30%（伤害保留 70%）
+	impact     = 0.70, -- 冲击力保留 70%（与钝伤同值）
 
 	face = "mask2",
 	ears = "headphones1",
