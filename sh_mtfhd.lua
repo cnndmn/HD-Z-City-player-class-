@@ -384,6 +384,12 @@ for classKey, cfg in pairs(MTFHD.SOLDIERS) do
 	end
 end
 
+-- ZC 文字内心独白：本体 Combine / Gordon 用 HG_CanThoughts 返回 false 关掉。
+--   这里只对本包兵种返回 false，其他职业仍走本体提示。
+hook.Add("HG_CanThoughts", "MTFHD_NoThoughts", function(ply)
+	if IsValid(ply) and MTFHD.SoldierCfg(ply) then return false end
+end)
+
 --=====================================================================
 -- 移速：按玩家所属兵种取倍率（所有兵种都是 1.0 时不注册钩子，零开销）
 --=====================================================================

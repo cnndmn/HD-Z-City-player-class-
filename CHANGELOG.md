@@ -2,6 +2,7 @@
 
 ## 2026-12-07
 
+- 禁用 ZC 原生文字独白 / 状态碎碎念（`HG_CanThoughts` 对落锤兵种返回 `false`，同本体 Combine / Gordon），其他职业不受影响
 - 各兵种新增 `impact`（未击穿冲击力保留倍率）：Soldier 0.70、MachineGunner 0.60、Commander 0.70
 - 未击穿冲击力从固定 0.4 改为按兵种 `impact` 削减
 - 机枪手移速 1.05 → 1.01
