@@ -7,7 +7,7 @@
 	左键随机播一条，右键展开具名列表；点新的会先停旧的。
 	两条路径都判 PlayerClassName 属于本包注册的兵种（MTFNU7Soldier / MTFNU7MachineGunner 等）：
 	  1) 客户端只替换【本机】的轮盘项
-	  2) 服务端 HG_CanDoPhrase 兜底（轮盘替换因 hook 顺序没生效时）
+	  2) 服务端 HG_CanDoPhrase 拦截 ZC 原版自动短语 / 独白（自定义轮盘走 mtfhd_voice）
 	→ 其他玩家的语音完全不受影响。
 
 	★ 音频格式（GMod 硬限制）：
@@ -16,6 +16,9 @@
 	====================================================================]]
 
 MTFHD = MTFHD or {}
+
+local COMM_START = "nu7vo/start_output.wav" -- 开麦开始
+local COMM_END   = "nu7vo/end_output.wav"   -- 闭麦 / 打字结束
 
 -- 注册网络串：util.AddNetworkString 是【服务端专属】，
 -- 客户端调用会中断整个 include（E11 踩过这个坑）。函数存在才调。
@@ -53,6 +56,9 @@ if SERVER then
 	for _, v in ipairs(MTFHD.VOICES) do
 		resource.AddFile("sound/" .. v.snd)
 	end
+	for _, snd in ipairs({ COMM_START, COMM_END }) do
+		resource.AddFile("sound/" .. snd)
+	end
 
 	-- 点新的先停旧的：只记本模块自己播的那条，不碰本体的 lastPhr 冷却机制
 	local function PlayVoice(ply, snd)
@@ -77,22 +83,46 @@ if SERVER then
 		PlayVoice(ply, net.ReadString())
 	end)
 
-	-- 兜底：轮盘没被替换成功时，本体仍会发 hg_phrase，这里照样换成 MTF 语音
-	hook.Add("HG_CanDoPhrase", "MTFHD_PhraseHijack", function(ply)
+	-- 打字发出：联合军式通信结束音（命令以 / 或 ! 开头不触发）
+	hook.Add("HG_PlayerSay", "MTFHD_ChatComms", function(ply, txtTbl, text)
+		if not IsValid(ply) or not MTFHD.SoldierCfg(ply) then return end
+		if not ply:Alive() or (ply.organism and ply.organism.otrub) then return end
+		if isstring(text) and (string.sub(text, 1, 1) == "/" or string.sub(text, 1, 1) == "!") then return end
+
+		ply:EmitSound(COMM_END, 75, 100, 1, CHAN_AUTO)
+	end)
+
+	-- 禁用 ZC 原版自动短语 / 独白：本兵种只保留自定义语音轮盘（mtfhd_voice）。
+	--   以后要做自己的独白，就在这个钩子里接自己的逻辑；极度疼痛的惨叫仍放行本体。
+	hook.Remove("HG_CanDoPhrase", "MTFHD_PhraseHijack")
+	hook.Add("HG_CanDoPhrase", "MTFHD_BlockPhrase", function(ply)
 		if not IsValid(ply) or not MTFHD.SoldierCfg(ply) then return end
 		if not ply:Alive() or (ply.organism and ply.organism.otrub) then return true end
 
-		-- ★ 极度疼痛（pain > 60）：放行给本体，播它原版的 "Yell in pain / Moan in pain"
-		--   （本体 sh_phrases.lua:313-320 会按 pain 选 bigPainPhrases / painPhrases）
+		-- 极度疼痛（pain > 60）：放行本体的 Yell / Moan in pain（属于惨叫，不是独白）
 		if ply.organism and (ply.organism.pain or 0) > 60 then return end
 
-		local v = MTFHD.VOICES[math.random(#MTFHD.VOICES)]
-		PlayVoice(ply, v.snd)
-		return true
+		return true -- 其余 ZC 原版随机短语 / 自动独白全部拒绝
 	end)
 end
 
 if CLIENT then
+	-- 开麦 / 闭麦：联合军式通信音（客户端事件，照 sh_combine.lua 的写法）
+	local function IsMTFHDVoice(ply)
+		return IsValid(ply) and ply:Alive() and MTFHD.SoldierCfg(ply)
+	end
+
+	hook.Add("PlayerStartVoice", "MTFHD_CommStart", function(ply)
+		if IsMTFHDVoice(ply) then
+			ply:EmitSound(COMM_START, 75, 100, 1, CHAN_AUTO)
+		end
+	end)
+	hook.Add("PlayerEndVoice", "MTFHD_CommEnd", function(ply)
+		if IsMTFHDVoice(ply) then
+			ply:EmitSound(COMM_END, 75, 100, 1, CHAN_AUTO)
+		end
+	end)
+
 	local function SendVoice(snd)
 		-- 防炸：服务端还没注册该网络串时（例如中途热重载），net.Start 会直接报错
 		local ok = pcall(net.Start, "mtfhd_voice")
