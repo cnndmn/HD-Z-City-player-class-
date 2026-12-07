@@ -10,6 +10,7 @@
 - 禁用 ZC 原版自动短语 / 独白（`HG_CanDoPhrase` 对兵种直接拒绝），保留自定义 MTF 语音轮盘
 - 士兵副武器从 waz 的 FN Five-seveN 改为 ZCity 本体 Glock 26（`weapon_glock26`，与机枪手一致）
 - 新增语音通信音效：开麦开始、闭麦结束、打字发送；音频转为 44100Hz mono WAV
+- 新增落锤痛苦语音：替换 `Yell / Moan in pain` 与 ZC 被动痛哼，不加入轮盘语音库
 - 夜视仪爆头改为移除，不再掉落
 - 护甲命中特效改用 `ArmorEffectEx(..., 77)`，移除自写 `Impact`（修复 `impact_plastic` 刷屏）
 - 修正 RemorseISM 上游链接：`3759394449` → `3811532552`，补 GitHub 源码地址

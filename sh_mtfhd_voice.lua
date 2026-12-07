@@ -19,6 +19,7 @@ MTFHD = MTFHD or {}
 
 local COMM_START = "nu7vo/start_output.wav" -- 开麦开始
 local COMM_END   = "nu7vo/end_output.wav"   -- 闭麦 / 打字结束
+local PAIN_SND   = "nu7vo/pain.wav"         -- 痛苦语音（不进轮盘语音表）
 
 -- 注册网络串：util.AddNetworkString 是【服务端专属】，
 -- 客户端调用会中断整个 include（E11 踩过这个坑）。函数存在才调。
@@ -29,6 +30,47 @@ if util and util.AddNetworkString and not MTFHD._netVoice then
 end
 
 if not MTFHD.SOLDIERS then return MTFHD end
+
+-- 痛苦语音：不进 MTFHD.VOICES / VALID_VOICES（轮盘里不会出现），只做替换
+local PAIN_PATTERNS = {
+	"vo/npc/male01/pain", "vo/npc/female01/pain",
+	"vo/npc/male01/moan", "vo/npc/female01/moan",
+	"vo/npc/male01/mygut", "vo/npc/female01/mygut",
+	"vo/npc/male01/myarm", "vo/npc/female01/myarm",
+	"vo/npc/male01/myleg", "vo/npc/female01/myleg",
+	"vo/npc/female01/ow",
+	"zcitysnd/male/pain_", "zcitysnd/female/pain_",
+}
+
+local function IsZCPainSound(snd)
+	snd = string.lower(snd or "")
+	for _, pat in ipairs(PAIN_PATTERNS) do
+		if string.find(snd, pat, 1, true) then return true end
+	end
+	return false
+end
+
+local function PainOwner(ent)
+	if not IsValid(ent) then return nil end
+	if ent:IsPlayer() then return ent end
+	local owner = hg and hg.RagdollOwner and hg.RagdollOwner(ent)
+	if IsValid(owner) and owner:IsPlayer() then return owner end
+	return nil
+end
+
+-- 被动喊痛：ZC 原生痛苦声在发出前换成落锤痛苦声（双端，照本体 EntityEmitSound 写法）
+hook.Add("EntityEmitSound", "MTFHD_PainReplace", function(data)
+	local ply = PainOwner(data.Entity)
+	if not ply or not MTFHD.SoldierCfg(ply) then return end
+	if not IsZCPainSound(data.SoundName) then return end
+
+	local muffed = ply.armors and ply.armors["face"] == "mask2"
+	data.SoundName  = PAIN_SND
+	data.SoundLevel = muffed and 65 or 75
+	data.Pitch      = ply.VoicePitch or 100
+	data.DSP        = muffed and 14 or 0
+	return true
+end)
 
 -- 具名语音表：轮盘显示名 = 原始文件名；snd = sound/ 下相对路径（不含 sound/ 前缀）
 MTFHD.VOICES = {
@@ -56,7 +98,7 @@ if SERVER then
 	for _, v in ipairs(MTFHD.VOICES) do
 		resource.AddFile("sound/" .. v.snd)
 	end
-	for _, snd in ipairs({ COMM_START, COMM_END }) do
+	for _, snd in ipairs({ COMM_START, COMM_END, PAIN_SND }) do
 		resource.AddFile("sound/" .. snd)
 	end
 
@@ -93,14 +135,20 @@ if SERVER then
 	end)
 
 	-- 禁用 ZC 原版自动短语 / 独白：本兵种只保留自定义语音轮盘（mtfhd_voice）。
-	--   以后要做自己的独白，就在这个钩子里接自己的逻辑；极度疼痛的惨叫仍放行本体。
+	--   Yell / Moan in pain 用落锤痛苦声替代；其余 ZC 短语拒绝。
 	hook.Remove("HG_CanDoPhrase", "MTFHD_PhraseHijack")
 	hook.Add("HG_CanDoPhrase", "MTFHD_BlockPhrase", function(ply)
 		if not IsValid(ply) or not MTFHD.SoldierCfg(ply) then return end
 		if not ply:Alive() or (ply.organism and ply.organism.otrub) then return true end
 
-		-- 极度疼痛（pain > 60）：放行本体的 Yell / Moan in pain（属于惨叫，不是独白）
-		if ply.organism and (ply.organism.pain or 0) > 60 then return end
+		if ply.organism and (ply.organism.pain or 0) > 60 then
+			local ent = hg.GetCurrentCharacter and hg.GetCurrentCharacter(ply) or ply
+			local muffed = ply.armors and ply.armors["face"] == "mask2"
+			ent:EmitSound(PAIN_SND, muffed and 65 or 75, ply.VoicePitch or 100, 1, CHAN_AUTO, 0, muffed and 14 or 0)
+			ply.lastPhr = PAIN_SND
+			ply.phrCld = CurTime() + (SoundDuration(PAIN_SND) or 8)
+			return true
+		end
 
 		return true -- 其余 ZC 原版随机短语 / 自动独白全部拒绝
 	end)
