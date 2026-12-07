@@ -12,7 +12,7 @@
 
 | 注册键 | 显示名 | 模型 | 主 / 副武器 | 躯干 / 头部护甲 | 钝伤 / 冲击保留 |
 |---|---|---|---|---|---|
-| `MTFNU7Soldier` | MTF NU7 HD Soldier | Nu-7 Autorifleman | M4A1 / FN Five-seveN | 19 / 14 | 0.70 / 0.70 |
+| `MTFNU7Soldier` | MTF NU7 HD Soldier | Nu-7 Autorifleman | M4A1 / Glock 26 | 19 / 14 | 0.70 / 0.70 |
 | `MTFNU7MachineGunner` | MTF NU7 HD Machine Gunner | Nu-7 Exo | M249 / Glock 26 | 22 / 16 | 0.60 / 0.60 |
 | `MTFNU7Commander` | MTF NU7 HD Commander | Nu-7 Officer | Desert Eagle / — | 19 / **无甲** | 0.70 / 0.70 |
 
@@ -44,7 +44,6 @@
 
 | 内容 | 用途 |
 |---|---|
-| waz 武器包 | Soldier 的 FN Five-seveN（`weapon_fivsevn`） |
 | [RemorseISM (Z-City Fork)](https://steamcommunity.com/sharedfiles/filedetails/?id=3811532552) `3811532552` | 抑郁 / 恐慌免疫（未安装则不启用） |
 
 缺少可选内容不会报错，对应武器/功能会被静默跳过。
@@ -126,4 +125,4 @@ lua/
 
 本仓库包含基于 [RemorseISM (Z-City Fork)](https://steamcommunity.com/sharedfiles/filedetails/?id=3811532552)（AGPL-3.0，源码：<https://github.com/kazoo43/remorseism>）修改的代码（抑郁 / 恐慌免疫包装），修改说明见 [NOTICE.md](NOTICE.md)。
 
-第三方内容（Z-City、模型包、waz 武器包等）**不随本仓库分发**，版权归各自作者所有。
+第三方内容（Z-City、模型包等）**不随本仓库分发**，版权归各自作者所有。

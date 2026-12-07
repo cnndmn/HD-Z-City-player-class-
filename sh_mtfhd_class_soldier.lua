@@ -58,7 +58,7 @@ MTFHD.SOLDIERS["MTFNU7Soldier"] = {
 	},
 
 	PRIMARY   = "weapon_m4a1",      -- M4A1（本体）
-	SECONDARY = "weapon_fivsevn",   -- FN Five-seveN（waz 武器包；没装则静默跳过）
+	SECONDARY = "weapon_glock26",   -- Glock 26（ZCity 本体；和机枪手同款）
 	AMMO_MUL  = 3,
 
 	LOADOUT = {

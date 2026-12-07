@@ -36,7 +36,6 @@
 | Z-City Content `3657294321` | 护甲模型贴图、夜视仪素材、军靴脚步音 |
 | Nu-7 模型包 `3671539653` | 玩家模型（Autorifleman / Exo / Officer）、手模、bodygroup |
 | RemorseISM `3811532552` | 抑郁 / 恐慌模块（未安装则不启用） |
-| waz 武器包 | FN Five-seveN（`weapon_fivsevn`） |
 
 模型、材质、音效均不随仓库分发，版权归各自作者所有。
 
