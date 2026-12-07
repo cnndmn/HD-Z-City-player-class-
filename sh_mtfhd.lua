@@ -11,7 +11,8 @@
 	  修改内容：为本包注册的兵种职业包装 hg.organism.module.depression[2]（抑郁免疫）
 	           与 hg.organism.AddPanicAttack（恐慌发作免疫）
 	  修改日期：2026-11-17
-	  上游发布页：https://steamcommunity.com/sharedfiles/filedetails/?id=3759394449
+	  上游发布页：https://steamcommunity.com/sharedfiles/filedetails/?id=3811532552
+	  上游 GitHub：https://github.com/kazoo43/remorseism
 	  说明：未修改上游任何文件，仅在本文件内于运行时包装其函数
 ====================================================================]]
 

@@ -6,9 +6,10 @@
 
 ## 1. 基于 RemorseISM（AGPL-3.0）的修改
 
-上游项目：RemorseISM（Z-City 健康 / 精神状态分支）
+上游项目：REMORSE-ISM (Z-City Fork)
 
-- Steam 创意工坊：<https://steamcommunity.com/sharedfiles/filedetails/?id=3759394449>
+- Steam 创意工坊：<https://steamcommunity.com/sharedfiles/filedetails/?id=3811532552>
+- GitHub 源码：<https://github.com/kazoo43/remorseism>
 - 上游许可证：AGPL-3.0
 
 ### 修改位置
@@ -36,7 +37,6 @@
 | Nu-7 模型包 `3671539653` | 玩家模型（Autorifleman / Exo / Officer）、手模、bodygroup |
 | RemorseISM `3811532552` | 抑郁 / 恐慌模块（未安装则不启用） |
 | waz 武器包 | FN Five-seveN（`weapon_fivsevn`） |
-| 1na 扩展武器包 | 催泪瓦斯（`ent_icf_teargas`） |
 
 模型、材质、音效均不随仓库分发，版权归各自作者所有。
 

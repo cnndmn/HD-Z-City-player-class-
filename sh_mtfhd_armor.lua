@@ -163,9 +163,8 @@ if SERVER then
 	-- 逐发记账："这一发被护甲挡住了"（键 = dmgInfo，弱键；连射的每发互不干扰）
 	local blockedHits = setmetatable({}, { __mode = "k" })
 
-	-- 命中特效：按玩家节流（0.06 秒最多一次），并复用同一个 EffectData。
+	-- 命中特效：按玩家节流（0.06 秒最多一次）
 	--   连射时每发都走判定，但特效/撞击声不会堆成刷屏（判定本身一发不少）。
-	local impactFx = EffectData()
 	local FX_INTERVAL = 0.06
 	local curTime = CurTime
 
@@ -233,20 +232,12 @@ if SERVER then
 		if (owner.mtfhd_armorFxAt or 0) + FX_INTERVAL <= now then
 			owner.mtfhd_armorFxAt = now
 
-			if hg.ArmorEffect then hg.ArmorEffect(placement, armorID, dmgInfo, org, hit, prot) end
-
-			-- 未击穿再补一次 "Impact" 弹孔（本体只在击穿时用 Impact）
-			if prot >= 0 and dmgInfo:IsDamageType(DMG_BULLET + DMG_BUCKSHOT) then
-				local pos = (hit and isvector(hit) and hit) or dmgInfo:GetDamagePosition()
-				local n = -dmgInfo:GetDamageForce()
-				if n:LengthSqr() > 0 then n:Normalize() end
-				impactFx:SetOrigin(pos - n)
-				impactFx:SetStart(pos + n)
-				impactFx:SetNormal(n)
-				impactFx:SetEntity(owner)
-				impactFx:SetSurfaceProp(67)
-				impactFx:SetDamageType(dmgInfo:GetDamageType())
-				util.Effect("Impact", impactFx)
+			-- 统一金属火花：本体 ArmorEffect 击穿时会固定请求 surfaceprop 67
+			-- （impact_plastic），content 没这个粒子就刷屏；这里直接走 77
+			if hg.ArmorEffectEx then
+				hg.ArmorEffectEx(owner, dmgInfo, "MetalSpark", 77)
+			elseif hg.ArmorEffect then
+				hg.ArmorEffect(placement, armorID, dmgInfo, org, hit, prot)
 			end
 		end
 

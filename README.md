@@ -10,21 +10,22 @@
 
 ### 兵种（各自一个独立文件，互不影响）
 
-| 注册键 | 显示名 | 模型 | 主 / 副武器 | 躯干 / 头部护甲 |
-|---|---|---|---|---|
-| `MTFNU7Soldier` | MTF NU7 HD Soldier | Nu-7 Autorifleman | M4A1 / FN Five-seveN | 19 / 14 |
-| `MTFNU7MachineGunner` | MTF NU7 HD Machine Gunner | Nu-7 Exo | M249 / Glock 26 | 22 / 16 |
-| `MTFNU7Commander` | MTF NU7 HD Commander | Nu-7 Officer | Desert Eagle / — | 16 / **无甲** |
+| 注册键 | 显示名 | 模型 | 主 / 副武器 | 躯干 / 头部护甲 | 钝伤 / 冲击保留 |
+|---|---|---|---|---|---|
+| `MTFNU7Soldier` | MTF NU7 HD Soldier | Nu-7 Autorifleman | M4A1 / FN Five-seveN | 19 / 14 | 0.70 / 0.70 |
+| `MTFNU7MachineGunner` | MTF NU7 HD Machine Gunner | Nu-7 Exo | M249 / Glock 26 | 22 / 16 | 0.60 / 0.60 |
+| `MTFNU7Commander` | MTF NU7 HD Commander | Nu-7 Officer | Desert Eagle / — | 19 / **无甲** | 0.70 / 0.70 |
 
 ### 系统
 
 - **分层防弹**：按骨骼分区挂甲板（头 / 颈 / 胸 / 腹 / 骨盆 / 大臂），每块独立防护值；被挡下的子弹不产生枪伤、不流血，并转为钝伤
 - **钝伤吸收**：伤害链最前置结算（`PreHomigradDamage`），每兵种独立配置
-- **夜视仪**：Z-City 新装备系统 EYES 槽 + 轮盘开关 + 出生自动关闭 + 爆头掉落
+- **冲击力削减**：未击穿时按兵种 `impact` 值削减 `DamageForce`（与钝伤同值）
+- **夜视仪**：Z-City 新装备系统 EYES 槽 + 轮盘开关 + 出生自动关闭 + 爆头移除（随头部消失）
 - **语音**：劫持 `Do Phrase` 轮盘，10 条 Nu-7 语音；极度疼痛（pain > 60）时自动交还原版惨叫
 - **体质**：移速 / 出血 / 腿力 / 耐力 / 抗疼 / 后座 / 近战攻速 / 跳跃力，全部按兵种配置
-- **防毒面具限制**：face 槽只允许 `mask2`，其它面槽装备穿戴即拒绝并兜底摘除
-- **状态免疫**（可选）：检测到 [RemorseISM](https://steamcommunity.com/sharedfiles/filedetails/?id=3759394449) 时启用抑郁 / 恐慌免疫
+- **防毒面具限制**：face 槽只允许 `mask2`，其它面槽装备穿戴即拒绝
+- **状态免疫**（可选）：检测到 [RemorseISM (Z-City Fork)](https://steamcommunity.com/sharedfiles/filedetails/?id=3811532552) 时启用抑郁 / 恐慌免疫
 
 ---
 
@@ -43,8 +44,7 @@
 | 内容 | 用途 |
 |---|---|
 | waz 武器包 | Soldier 的 FN Five-seveN（`weapon_fivsevn`） |
-| [RemorseISM](https://steamcommunity.com/sharedfiles/filedetails/?id=3759394449) `3811532552` | 抑郁 / 恐慌免疫（未安装则不启用） |
-| 1na 扩展武器包 | 催泪瓦斯（`ent_icf_teargas`）兼容 |
+| [RemorseISM (Z-City Fork)](https://steamcommunity.com/sharedfiles/filedetails/?id=3811532552) `3811532552` | 抑郁 / 恐慌免疫（未安装则不启用） |
 
 缺少可选内容不会报错，对应武器/功能会被静默跳过。
 
@@ -59,9 +59,9 @@
 启动时控制台会打印各兵种护甲加载情况：
 
 ```
-[MTFHD] 护甲已加载 MTFNU7Soldier：头部 14 / 其余 19，钝伤吸收 22%
-[MTFHD] 护甲已加载 MTFNU7MachineGunner：头部 16 / 其余 22，钝伤吸收 22%
-[MTFHD] 护甲已加载 MTFNU7Commander：头部 0 / 其余 16，钝伤吸收 22%
+[MTFHD] 护甲已加载 MTFNU7Soldier：头部 14 / 其余 19，钝伤吸收 30%
+[MTFHD] 护甲已加载 MTFNU7MachineGunner：头部 16 / 其余 22，钝伤吸收 40%
+[MTFHD] 护甲已加载 MTFNU7Commander：头部 0 / 其余 19，钝伤吸收 30%
 ```
 
 ---
@@ -115,6 +115,7 @@ lua/
 ```
 
 可选字段 `blockedKeep`：未击穿时再保留的伤害比例（不写 = 只吃钝伤吸收）。
+可选字段 `impact`：未击穿时冲击力保留倍率（不写回退 `blunt`，再没有则 0.4；通常与 `blunt` 同值）。
 
 ---
 
@@ -122,6 +123,6 @@ lua/
 
 本项目以 **GNU Affero General Public License v3.0** 发布，见 [LICENSE](LICENSE)。
 
-本仓库包含基于 [RemorseISM](https://steamcommunity.com/sharedfiles/filedetails/?id=3759394449)（AGPL-3.0）修改的代码（抑郁 / 恐慌免疫包装），修改说明见 [NOTICE.md](NOTICE.md)。
+本仓库包含基于 [RemorseISM (Z-City Fork)](https://steamcommunity.com/sharedfiles/filedetails/?id=3811532552)（AGPL-3.0，源码：<https://github.com/kazoo43/remorseism>）修改的代码（抑郁 / 恐慌免疫包装），修改说明见 [NOTICE.md](NOTICE.md)。
 
 第三方内容（Z-City、模型包、waz 武器包等）**不随本仓库分发**，版权归各自作者所有。

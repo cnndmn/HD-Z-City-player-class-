@@ -109,10 +109,10 @@ MTFHD.ARMOR_DEFS["MTFNU7Commander"] = {
 	torsoId = "mtfhd_armor_commander",
 	headId  = nil, -- ★ 头部无甲
 
-	rating     = 16,   -- 躯干 / 颈 / 腹部 / 大臂 / 骨盆
+	rating     = 19,   -- 躯干 / 颈 / 腹部 / 大臂 / 骨盆（与士兵一致）
 	headRating = 0,    -- 头部无防护
-	blunt      = 0.78, -- 钝伤吸收 22%（伤害保留 78%）
-	impact     = 0.78, -- 冲击力保留 78%（与钝伤同值）
+	blunt      = 0.70, -- 钝伤吸收 30%（伤害保留 70%，与士兵一致）
+	impact     = 0.70, -- 冲击力保留 70%（与钝伤同值）
 
 	face = "mask2",
 	ears = "headphones1",
@@ -120,27 +120,27 @@ MTFHD.ARMOR_DEFS["MTFNU7Commander"] = {
 	layers = {
 		-- 头：不设层（headId = nil，这里也不写 Head1）
 		["ValveBiped.Bip01_Neck1"] = {
-			{ "mtfhd_armor_commander", 1, Vector(0, 0, 0), Angle(0, 0, 0), Vector(4, 4, 4), YELLOW, true, 16, "commander_neck" },
+			{ "mtfhd_armor_commander", 1, Vector(0, 0, 0), Angle(0, 0, 0), Vector(4, 4, 4), YELLOW, true, 19, "commander_neck" },
 		},
 		["ValveBiped.Bip01_Spine2"] = {
-			{ "mtfhd_armor_commander", 1, Vector(3, 2, 0), Angle(0, 0, 90), Vector(11, 7, 6), GOLD, true, 16, "commander_chest" },
+			{ "mtfhd_armor_commander", 1, Vector(3, 2, 0), Angle(0, 0, 90), Vector(11, 7, 6), GOLD, true, 19, "commander_chest" },
 		},
 		["ValveBiped.Bip01_Spine1"] = {
-			{ "mtfhd_armor_commander", 1, Vector(0, 0, 0), Angle(0, 0, 0), Vector(7, 7, 6), GOLD, true, 16, "commander_upperabdomen" },
+			{ "mtfhd_armor_commander", 1, Vector(0, 0, 0), Angle(0, 0, 0), Vector(7, 7, 6), GOLD, true, 19, "commander_upperabdomen" },
 		},
 		["ValveBiped.Bip01_Spine"] = {
-			{ "mtfhd_armor_commander", 1, Vector(3, 2, 0), Angle(0, 0, 0), Vector(7, 7, 8), GOLD, true, 16, "commander_abdomen" },
+			{ "mtfhd_armor_commander", 1, Vector(3, 2, 0), Angle(0, 0, 0), Vector(7, 7, 8), GOLD, true, 19, "commander_abdomen" },
 		},
 		["ValveBiped.Bip01_L_UpperArm"] = {
-			{ "mtfhd_armor_commander", 1, Vector(3, -1, 0), Angle(0, 0, 90), Vector(5, 4, 4), GOLD, true, 16, "commander_larm" },
+			{ "mtfhd_armor_commander", 1, Vector(3, -1, 0), Angle(0, 0, 90), Vector(5, 4, 4), GOLD, true, 19, "commander_larm" },
 		},
 		["ValveBiped.Bip01_R_UpperArm"] = {
-			{ "mtfhd_armor_commander", 1, Vector(3, -1, 0), Angle(0, 0, 90), Vector(5, 4, 4), GOLD, true, 16, "commander_rarm" },
+			{ "mtfhd_armor_commander", 1, Vector(3, -1, 0), Angle(0, 0, 90), Vector(5, 4, 4), GOLD, true, 19, "commander_rarm" },
 		},
 		-- 骨盆：前板 + 后板
 		["ValveBiped.Bip01_Pelvis"] = {
-			{ "mtfhd_armor_commander", 1, Vector(0, 2, 4),    Angle(0, 0, 0), Vector(5.5, 4, 1), GOLD, true, 16, "commander_pelvis_front" },
-			{ "mtfhd_armor_commander", 1, Vector(0, 2, -5.5), Angle(0, 0, 0), Vector(5.5, 4, 1), GOLD, true, 16, "commander_pelvis_back" },
+			{ "mtfhd_armor_commander", 1, Vector(0, 2, 4),    Angle(0, 0, 0), Vector(5.5, 4, 1), GOLD, true, 19, "commander_pelvis_front" },
+			{ "mtfhd_armor_commander", 1, Vector(0, 2, -5.5), Angle(0, 0, 0), Vector(5.5, 4, 1), GOLD, true, 19, "commander_pelvis_back" },
 		},
 	},
 }

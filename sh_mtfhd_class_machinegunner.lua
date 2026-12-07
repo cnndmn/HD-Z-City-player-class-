@@ -45,7 +45,7 @@ MTFHD.SOLDIERS["MTFNU7MachineGunner"] = {
 
 	-- 体质（本体默认值全是 1）
 	PHY = {
-		SPEED_MUL     = 1.05, -- 移速 +5%
+		SPEED_MUL     = 1.01, -- 移速 +1%
 		BLEEDINGMUL   = 0.80, -- 出血速率 −20%
 		LEGSTRENGTH   = 1.5,  -- 腿部力量 +50%
 		STAMINA_REGEN = 1.5,  -- 耐力回复 +50%
@@ -111,8 +111,8 @@ MTFHD.ARMOR_DEFS["MTFNU7MachineGunner"] = {
 
 	rating     = 22,   -- 躯干 / 颈 / 腹部 / 骨盆
 	headRating = 16,   -- 头部（含面部，单一盒子）
-	blunt      = 0.70, -- 钝伤吸收 30%（伤害保留 70%）
-	impact     = 0.70, -- 冲击力保留 70%（与钝伤同值）
+	blunt      = 0.60, -- 钝伤吸收 40%（伤害保留 60%）
+	impact     = 0.60, -- 冲击力保留 60%（与钝伤同值）
 
 	face = "mask2",
 	ears = "headphones1",

@@ -113,8 +113,8 @@ MTFHD.ARMOR_DEFS["MTFNU7Soldier"] = {
 
 	rating     = 19,   -- 躯干 / 颈 / 腹部 / 大臂 / 骨盆
 	headRating = 14,   -- 头部（含面部，单一盒子）
-	blunt      = 0.75, -- 钝伤吸收 25%（伤害保留 75%）
-	impact     = 0.75, -- 冲击力保留 75%（与钝伤同值）
+	blunt      = 0.70, -- 钝伤吸收 30%（伤害保留 70%）
+	impact     = 0.70, -- 冲击力保留 70%（与钝伤同值）
 
 	face = "mask2",
 	ears = "headphones1",
