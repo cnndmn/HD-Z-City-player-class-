@@ -143,6 +143,23 @@ local function EnsureArmorLayers(ent)
 end
 MTFHD.EnsureArmorLayers = EnsureArmorLayers -- 供职业 On 里补建（模型刚换上时）
 
+-- 尸体护甲盒可用性修复：
+--   本体 ShootMatrix 对 ragdoll 会用 RagdollOwner 的 armors 判断 organ[7] 是否启用，
+--   但 PostPlayerDeath 的 TransferItems 会把死者玩家的 armors 清空 → 尸体护甲盒被跳过，
+--   子弹直接走肉体伤害 → 未击穿也生成伤口。这里用 ragdoll 自己的 armors 兜底。
+--   只对有 armors 的尸体返回 true，活人 / 无甲尸体不受影响。
+hook.Add("HG_OrganAvalible", "MTFHD_CorpseArmorAvailable", function(ent, name)
+	if not IsValid(ent) then return end
+
+	local rag = ent
+	if ent:IsPlayer() and not ent:Alive() then
+		rag = IsValid(ent.FakeRagdoll) and ent.FakeRagdoll or ent:GetNWEntity("RagdollDeath")
+	end
+
+	if not IsValid(rag) or not rag:IsRagdoll() then return end
+	if rag.armors and table.HasValue(rag.armors, name) then return true end
+end)
+
 --=====================================================================
 -- 5) 服务端：命中结算 + 穿戴
 --=====================================================================
@@ -162,6 +179,8 @@ if SERVER then
 
 	-- 逐发记账："这一发被护甲挡住了"（键 = dmgInfo，弱键；连射的每发互不干扰）
 	local blockedHits = setmetatable({}, { __mode = "k" })
+	-- 逐发记账："这一发已经压过伤害倍率"（多块甲板重叠时只压一次）
+	local scaledHits = setmetatable({}, { __mode = "k" })
 
 	-- 命中特效：按玩家节流（0.06 秒最多一次）
 	--   连射时每发都走判定，但特效/撞击声不会堆成刷屏（判定本身一发不少）。
@@ -241,27 +260,37 @@ if SERVER then
 			end
 		end
 
-		-- 击穿：放行，走正常伤害链
+		-- 击穿：对齐本体新护甲（sv_equipment.lua protec）：
+		--   击穿时也按 PenetratedDamageMul 压一次伤害，然后放行子弹。
 		if prot < 0 then
 			blockedHits[dmgInfo] = nil
+			if def and def.penetratedMul and not scaledHits[dmgInfo] then
+				scaledHits[dmgInfo] = true
+				dmgInfo:ScaleDamage(def.penetratedMul)
+			end
 			return 0
 		end
 
-		-- 未击穿：记一笔（后面据此不留枪伤贴图），转钝伤、停子弹。
-		-- ★ 这里不再 ScaleDamage：削减已由 PreHomigradDamage 前置结算，
-		--   在器官层再削一次会二次扣减，而且 dmg_before 早已取走、对派生值无效。
+		-- 未击穿：先转成钝器，再走削减 / 冲击力处理。
+		-- 本体 protec 也是这个顺序；DMG_CLUB 让后续伤害派生不走子弹路径，
+		-- blockedHits 再让伤口钩子直接 restricted，双保险防止假伤口。
 		blockedHits[dmgInfo] = true
+		dmgInfo:SetDamageType(DMG_CLUB)
 
-		-- ★ 可选：被挡住后额外保留多少伤害（兵种文件里配 blockedKeep）
-		--   nil = 保持旧行为（只吃 PreHomigradDamage 的钝伤吸收）
-		--   0.5 = 在钝伤吸收之后再打五折；0.2 = 接近本体联合军护甲的手感
+		-- ★ 对齐本体新护甲（ent_new_armor_* 的 ProtectionDamageMul）：
+		--   未击穿时按 protectedMul 压一次伤害（每发只压一次）。
+		if def and def.protectedMul and not scaledHits[dmgInfo] then
+			scaledHits[dmgInfo] = true
+			dmgInfo:ScaleDamage(def.protectedMul)
+		end
+
+		-- ★ 兼容旧字段：blockedKeep 仍可用（会在 protectedMul 之后再乘）
 		if def and def.blockedKeep then
 			dmgInfo:ScaleDamage(def.blockedKeep)
 		end
 
 		-- 未击穿：冲击力按该兵种的 impact 值削减（与 blunt 同值；未填则回退 0.4）
 		local impactMul = def and (def.impact or def.blunt) or 0.4
-		dmgInfo:SetDamageType(DMG_CLUB)
 		dmgInfo:SetDamageForce(dmgInfo:GetDamageForce() * impactMul)
 		return 0.9
 	end
@@ -288,25 +317,56 @@ if SERVER then
 	end
 
 	--=================================================================
-	-- 优先级最高的一层：钝伤吸收放在伤害链最前置的 PreHomigradDamage
+	-- 钝伤吸收前置结算：只作用于「命中点落在甲板内」的子弹
 	--   本体 sv_input.lua:612 调本钩子 → :615 才把 GetDamage() 快照进 dmg_before
 	--   → 削减必须发生在快照之前，否则流血 / 疼痛 / 休克全按未削减值派生。
+	--   ★ hitgroup 在这个版本传进来不可靠，而且手臂 hitgroup 会把前臂 / 手也算进去；
+	--     所以直接用 def.layers 的骨骼位置 + 半尺寸做局部盒判定，
+	--     没甲板的位置（腿、手、前臂、长官头部等）完全不吃减伤。
 	--=================================================================
-	hook.Add("PreHomigradDamage", "MTFHD_ArmorBlunt", function(ply, dmgInfo, hitgroup, ent)
+	local localAng = Angle(0, 0, 0)
+	local HIT_TOL = 2 -- 命中点在甲板表面外 2 单位内也算命中，避免贴边漏判
+
+	local function HitProtectedBone(ply, def, dmgInfo)
+		if not def or not def.layers then return false end
+
+		local body = hg.GetCurrentCharacter and hg.GetCurrentCharacter(ply) or ply
+		if not IsValid(body) then return false end
+
+		local armors = ply.armors
+		if not armors then return false end
+
+		local dmgPos = dmgInfo:GetDamagePosition()
+		for boneName, layers in pairs(def.layers) do
+			local boneIndex = body:LookupBone(boneName)
+			if boneIndex then
+				local bonePos, boneAng = body:GetBonePosition(boneIndex)
+				if bonePos then
+					local localPos = WorldToLocal(dmgPos, localAng, bonePos, boneAng)
+					for _, layer in ipairs(layers) do
+						local armorID, _, offset, _, halfSize = layer[1], layer[2], layer[3], layer[4], layer[5]
+						if (armors["torso"] == armorID or armors["head"] == armorID) and offset and halfSize then
+							if math.abs(localPos.x - offset.x) <= halfSize.x + HIT_TOL
+								and math.abs(localPos.y - offset.y) <= halfSize.y + HIT_TOL
+								and math.abs(localPos.z - offset.z) <= halfSize.z + HIT_TOL then
+								return true
+							end
+						end
+					end
+				end
+			end
+		end
+		return false
+	end
+
+	hook.Add("PreHomigradDamage", "MTFHD_ArmorBlunt", function(ply, dmgInfo)
 		if not IsValid(dmgInfo) then return end
+		if not dmgInfo:IsDamageType(DMG_BULLET + DMG_BUCKSHOT) then return end
 
 		local def = IsValid(ply) and MTFHD.ARMOR_DEFS[ply.PlayerClassName]
-		if not def then return end
+		if not HitProtectedBone(ply, def, dmgInfo) then return end
 
-		-- 只有真的穿着该兵种的护甲才吃钝伤吸收（E11 同款判定）
-		local armors = ply.armors
-		local armored = armors and ((armors["torso"] == def.torsoId)
-			or (def.headId and armors["head"] == def.headId))
-		if not armored then return end
-
-		if dmgInfo:IsDamageType(DMG_BULLET + DMG_BUCKSHOT) then
-			dmgInfo:ScaleDamage(def.blunt or 1)
-		end
+		dmgInfo:ScaleDamage(def.blunt or 1)
 	end)
 
 	--=================================================================
@@ -387,7 +447,7 @@ if SERVER then
 	end)
 
 	for classKey, def in pairs(MTFHD.ARMOR_DEFS) do
-		print(string.format("[MTFHD] 护甲已加载 %s：头部 %d / 其余 %d，钝伤吸收 %d%%",
-			classKey, def.headRating or 0, def.rating or 0, math.Round((1 - (def.blunt or 1)) * 100)))
+		print(string.format("[MTFHD] 护甲已加载 %s：头部 %s / 其余 %s，钝伤吸收 %d%%",
+			classKey, tostring(def.headRating or 0), tostring(def.rating or 0), math.Round((1 - (def.blunt or 1)) * 100)))
 	end
 end

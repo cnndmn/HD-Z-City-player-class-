@@ -6,14 +6,7 @@
 	      完整文本：https://www.gnu.org/licenses/agpl-3.0.txt
 	      （gmpublisher 打包时不认根目录非内容文件，所以不在包根放 LICENSE/NOTICE）
 
-	本文件包含基于 RemorseISM（AGPL-3.0）修改的代码：
-	  修改位置：下文「抑郁免疫」段（depressionMod 包装）
-	  修改内容：为本包注册的兵种职业包装 hg.organism.module.depression[2]（抑郁免疫）
-	           与 hg.organism.AddPanicAttack（恐慌发作免疫）
-	  修改日期：2026-11-17
-	  上游发布页：https://steamcommunity.com/sharedfiles/filedetails/?id=3811532552
-	  上游 GitHub：https://github.com/kazoo43/remorseism
-	  说明：未修改上游任何文件，仅在本文件内于运行时包装其函数
+	本文件为原创代码，不含任何第三方插件的改写。
 ====================================================================]]
 
 --[[=====================================================================
@@ -39,7 +32,6 @@ MTFHD.SOLDIERS = MTFHD.SOLDIERS or {}
 
 -- 通用常量（兵种文件里各自写自己的颜色/数值，这里只是兜底与门控用）
 MTFHD.COLOR           = MTFHD.COLOR or Color(64, 64, 64) -- 深灰色兜底
-MTFHD.ISM_WSID        = MTFHD.ISM_WSID or "3811532552"   -- RemorseISM（有才启用抑郁/恐慌免疫）
 MTFHD.DEFAULT_SOLDIER = MTFHD.DEFAULT_SOLDIER or "MTFNU7Soldier"
 
 -- 查某个玩家对应的兵种配置（不是本包职业 → nil）
@@ -70,38 +62,6 @@ function MTFHD.HasModelAddon(cfg)
 	return true -- 文件夹安装 / 浮动 gma：不在列表里但文件存在，放行
 end
 
---=====================================================================
--- ISM（RemorseISM，Workshop 3811532552）存在性检测
---   "有就启用，没有就不运行"：
---   1) 功能面：它的核心 API 必须在（文件夹安装也成立）
---   2) 身份面：若是 Workshop 安装，必须是这个 wsid 且 mounted（被禁用 = 不启用）
---   ★ 结果缓存：addon 集合在启动后不会变，省掉每次调用都扫表
---=====================================================================
-function MTFHD.HasISM()
-	if MTFHD._ism ~= nil then return MTFHD._ism end
-
-	local ready = false
-
-	-- 功能面：ISM 才有的两个入口
-	if hg and hg.organism and hg.organism.AddPanicAttack and hg.organism.module
-		and hg.organism.module.depression then
-		ready = true
-
-		-- 身份面：Workshop 安装时核对 wsid；不在列表里 = 文件夹安装，放行
-		local addons = engine and engine.GetAddons and engine.GetAddons()
-		if addons then
-			for _, a in ipairs(addons) do
-				if tostring(a.wsid) == MTFHD.ISM_WSID then
-					ready = a.mounted ~= false
-					break
-				end
-			end
-		end
-	end
-
-	MTFHD._ism = ready
-	return ready
-end
 
 --=====================================================================
 -- ZC 本地名字前缀（只动 NWString("PlayerName") + 玩家颜色）
@@ -230,6 +190,18 @@ function MTFHD.ApplyBuffs(ply)
 	local cfg = MTFHD.SoldierCfg(ply)
 	if not org or not cfg then return end
 
+	-- ★ 首次进入本职业时记录"原本的字段值"，离开时据此还原，
+	--   而不是硬写常量（避免把别的插件设过的值也抹成默认）。
+	if ply.mtfhd_buffsPrev == nil then
+		ply.mtfhd_buffsPrev = {
+			bleedingmul = org.bleedingmul,
+			legstrength = org.legstrength,
+			recoilmul = org.recoilmul,
+			staminaRegen = org.stamina and org.stamina.regen or nil,
+			jumpPowerMul = ply.JumpPowerMul,
+		}
+	end
+
 	local phy = cfg.PHY or {}
 	org.bleedingmul = phy.BLEEDINGMUL or 1
 	org.legstrength = phy.LEGSTRENGTH or 1
@@ -239,14 +211,6 @@ function MTFHD.ApplyBuffs(ply)
 	-- 跳跃力：本体 sh_inertia.lua:516 每帧读 ply.JumpPowerMul（默认 1）
 	ply.JumpPowerMul = phy.JUMPPOWER or nil
 
-	-- 恐慌免疫：清掉已经积累的恐慌（新累积由 AddPanicAttack 包装拦截）
-	--   只在 ISM 真的装上时才碰这些字段，没装就不写，避免污染其他插件的 organism
-	if MTFHD.HasISM() and org.panicattackadd ~= nil then
-		org.panicattack = 0
-		org.panicattackadd = 0
-		org.panicattackActive = false
-	end
-
 	SyncBuffs(org)
 end
 
@@ -254,11 +218,17 @@ function MTFHD.ClearBuffs(ply)
 	local org = IsValid(ply) and ply.organism
 	if not org then return end
 
-	org.legstrength = nil       -- 本体读取处是 org.legstrength or 1
-	org.recoilmul   = nil       -- 本体读取处是 org.recoilmul or 1
-	org.bleedingmul = 1         -- ★ 必须还原成 1：sv_blood.lua 直接乘它，没有 or 1 兜底
-	if org.stamina then org.stamina.regen = 1 end
-	if IsValid(ply) then ply.JumpPowerMul = nil end
+	local prev = IsValid(ply) and ply.mtfhd_buffsPrev or nil
+
+	org.legstrength = prev and prev.legstrength or nil       -- 本体读取处是 org.legstrength or 1
+	org.recoilmul   = prev and prev.recoilmul or nil         -- 本体读取处是 org.recoilmul or 1
+	org.bleedingmul = (prev and prev.bleedingmul) or 1       -- ★ 必须还原成数值：sv_blood.lua 直接乘它
+	if org.stamina then org.stamina.regen = (prev and prev.staminaRegen) or 1 end
+
+	if IsValid(ply) then
+		ply.JumpPowerMul = prev and prev.jumpPowerMul or nil
+		ply.mtfhd_buffsPrev = nil
+	end
 
 	-- ★ 还原也要推一次，否则离开职业后客户端还残留 0.8 的后座
 	SyncBuffs(org)
@@ -465,6 +435,16 @@ if SERVER then
 		end)
 	end)
 
+	-- 本体 "Org Clear"（sv_organism.lua:5-59）会把 100+ 字段硬写回默认值。
+	-- 我们的钩子注册晚于本体 "Main"，在这里紧接着重挂一次：
+	--   · 不再依赖 Player Spawn 的 timer 去"猜"时序
+	--   · 比自己开 timer 轮询干净（本体自己的模块也挂在这里）
+	hook.Add("Org Clear", "MTFHD_BuffsOnClear", function(org)
+		local owner = org and org.owner
+		if not IsValid(owner) or not MTFHD.SoldierCfg(owner) then return end
+		MTFHD.ApplyBuffs(owner)
+	end)
+
 	-- ZB 阵营切换：换出 NU7 时还原名字/颜色；换回 NU7 时重新套上
 	hook.Add("ZB_GettingRole", "MTFHD_RoleChange", function(ply, name)
 		local cfg = MTFHD.SoldierCfg(ply)
@@ -492,6 +472,33 @@ if SERVER then
 		local placement = hg.GetArmorPlacement(name)
 		if placement == "face" and name ~= allowed then return false end
 	end)
+
+	-- 新装备系统（ent_new_armor_* / ent_new_nvg_base）走 ENT:Wear，
+	--   不经过 hg.AddArmor / CanEquipArmor → 上面那条 face 限制管不到它。
+	--   这里包一层本体装备基类的 Wear：本包兵种只允许防毒面具
+	--   （classic mask2 由 GiveGear 自动穿上），任何占用 FACE 槽的新装备一律拒绝穿戴。
+	local function RestrictNewFaceWear()
+		if MTFHD.EquipWearWrapped then return end
+
+		local base = scripted_ents and scripted_ents.Get and scripted_ents.Get("ent_zcity_equipment_base")
+		if not (base and isfunction(base.Wear)) then return end
+
+		MTFHD.EquipWearWrapped = true
+
+		local nativeWear = base.Wear
+		local FACE_SLOT = ZC_ARMOR_SLOT_FACE or 5
+
+		function base.Wear(self, entUser, ...)
+			if IsValid(entUser) and MTFHD.SoldierCfg(entUser) then
+				local slots = self.SlotOccupation
+				if istable(slots) and slots[FACE_SLOT] then return end
+			end
+
+			return nativeWear(self, entUser, ...)
+		end
+	end
+	RestrictNewFaceWear()
+	timer.Simple(0, RestrictNewFaceWear) -- 兜底：本体装备类晚于本文件注册时也能包上
 
 	-- face 槽兜底：有些路径（别的插件直接写 ply.armors、旧存档、掉落物替换等）
 	--   会绕过 hg.AddArmor / CanEquipArmor，这里把戴错的 face 件摘掉。
@@ -522,7 +529,7 @@ if SERVER then
 	end)
 
 	-- 低频兜底扫描（2 秒一次）：只在有错误 face 件时才动手，正常情况只是几次表读
-	timer.Create("MTFHD_FaceRestrictSweep", 2, 0, function()
+	timer.Create("MTFHD_FaceRestrictSweep", 5, 0, function()
 		for _, p in ipairs(player.GetAll()) do EnforceFaceArmor(p) end
 	end)
 
@@ -576,98 +583,6 @@ if SERVER then
 		end
 	end)
 
-	--=================================================================
-	-- 撞击 / 压伤（本体 hg.velocityDamage）
-	--   这条路径【不】走 EntityTakeDamage：本体在 sv_input:1501 先跑
-	--   HomigradDamage，:1532 才加 painadd → 上面的快照钩子抓不到本次增量。
-	--   这里包一层，用"调用前后差值"削一次，只对本职业生效。
-	--=================================================================
-	local function WrapVelocityDamage()
-		if hg.MTFHD_VelocityWrapped or not hg.velocityDamage then return end
-		hg.MTFHD_VelocityWrapped = true
-
-		local native = hg.velocityDamage
-		function hg.velocityDamage(ent, data)
-			-- ent 既可能是布娃娃也可能是玩家；MTFHDOwner 两种都能认（布娃娃走 RagdollOwner）
-			local org = IsValid(ent) and ent.organism
-			local owner = MTFHDOwner(ent)
-			if not org or not owner then
-				return native(ent, data)
-			end
-
-			local before = org.painadd or 0
-			local res = native(ent, data)
-			local after = org.painadd or 0
-
-			if after > before then
-				local scfg = MTFHD.SOLDIERS[owner.PlayerClassName]
-				local pmul = scfg and ((scfg.PHY or {}).PAINMUL or 1) or 1
-				org.painadd = before + (after - before) * pmul
-			end
-
-			return res
-		end
-	end
-	timer.Simple(0, WrapVelocityDamage)
-
-	--=================================================================
-	-- ISM 存在性门控：没装（或被禁用）→ 下面两段整段不运行
-	--=================================================================
-	local ismReady = MTFHD.HasISM()
-	if ismReady then
-		print("[MTFHD] 检测到 ISM (Workshop " .. MTFHD.ISM_WSID .. ")：抑郁 / 恐慌免疫已启用")
-	end
-
-	--=================================================================
-	-- 抑郁免疫（ISM zc 健康分支 · sv_depression.lua）
-	--   该插件只有【全局】开关 hg.organism.IsMentalDisabled()（按回合模式判断，
-	--   sv_organism.lua:37-44），无法按职业区分 → 包一层 module.depression[2]：
-	--   MTFHD 清零并终止自残；其他玩家原样走原函数（零影响）。
-	--   清零逻辑照抄它自己的 IsMentalDisabled 分支（sv_depression.lua:415-425）。
-	--=================================================================
-	local depressionMod = hg.organism and hg.organism.module and hg.organism.module.depression
-	if ismReady and depressionMod and depressionMod[2] and not depressionMod.mtfhdWrapped then
-		local native = depressionMod[2]
-		depressionMod.mtfhdWrapped = true -- 热重载幂等，避免层层套娃
-
-		depressionMod[2] = function(owner, org, timeValue)
-			if IsValid(owner) and MTFHD.SOLDIERS[owner.PlayerClassName] then
-				org.depression = 0
-				org.depressionadd = 0
-				org.depressionBlood = 0
-
-				-- 正在自残的话立刻收手（同它自己的 IsMentalDisabled 分支）
-				if owner.selfharming then
-					hg.organism.EndSelfHarm(owner)
-				end
-
-				return
-			end
-
-			return native(owner, org, timeValue)
-		end
-	end
-
-	--=================================================================
-	-- 恐慌发作免疫（ISM zc 健康分支 · sv_organism.lua）
-	--   恐慌值只由 hg.organism.AddPanicAttack 累积
-	--   （爆炸 / 目睹死亡 / 受伤，sv_organism.lua:409-417），
-	--   照它自己 IsMentalDisabled 分支的写法（:411）：MTFHD 直接返回当前值、不累加；
-	--   其他玩家原样调用。累计值清空见 ApplyBuffs。
-	--=================================================================
-	if ismReady and hg.organism.AddPanicAttack and not hg.organism.mtfhdPanicWrapped then
-		local native = hg.organism.AddPanicAttack
-		hg.organism.mtfhdPanicWrapped = true -- 热重载幂等
-
-		hg.organism.AddPanicAttack = function(org, amount, silent)
-			local owner = org and org.owner
-			if IsValid(owner) and MTFHD.SOLDIERS[owner.PlayerClassName] then
-				return org.panicattackadd or 0 -- 同它自己的 IsMentalDisabled 早退
-			end
-
-			return native(org, amount, silent)
-		end
-	end
 end
 
 --=====================================================================
@@ -729,7 +644,7 @@ if CLIENT then
 			local swep = weapons.GetStored("weapon_grapplinghook")
 			if not swep or not isfunction(swep.DrawWorldModel) then
 				tries = tries + 1
-				if tries < 10 then timer.Simple(1, PatchGrapple) end
+				if tries < 8 then timer.Simple(2, PatchGrapple) end
 				return
 			end
 			if swep.MTFHD_GrapplePatched then return end

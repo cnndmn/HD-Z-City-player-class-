@@ -1,8 +1,22 @@
 # Changelog
 
+## 2026-12-09
+
+- 适配 Z-City 2026-12 更新：护甲判定回调改为自注册（本体 classic 护甲已不再注册 `input_list`）
+- 新增 `protectedMul` / `penetratedMul`：被挡住 / 被击穿时各压一次伤害（对齐本体新护甲默认 0.60 / 0.80），同一发伤害只压一次
+- 护甲数值调整：Soldier 头部 10.5 / 躯干 13.9；Commander 无头甲 / 躯干 13.9；MachineGunner 头部 13 / 躯干 14.4
+- face 槽限制扩展到新装备系统（包 `ent_zcity_equipment_base.Wear`）：本包兵种拒绝任何占用 FACE 槽的新装备
+- 移除 ISM（RemorseISM）抑郁 / 恐慌免疫包装，减少每 tick 开销
+- 移除 `hg.velocityDamage` 包装（撞压伤不再吃 `PAINMUL`），不再包装无钩子可用的全局函数
+- 轮询频率下调：face 兜底 2s → 5s、夜视仪补穿 0.5s×20 → 1s×10、钩锁补丁 1s×10 → 2s×8、客户端加载轮询 1s×60 → 2s×60
+- 体质补挂改挂本体 `Org Clear` 钩子（不再依赖 Player Spawn 猜时序），并改为快照还原而非硬写默认值
+
 ## 2026-12-07
 
 - 禁用 ZC 原生文字独白 / 状态碎碎念（`HG_CanThoughts` 对落锤兵种返回 `false`，同本体 Combine / Gordon），其他职业不受影响
+- 未击穿护甲时改为先转 `DMG_CLUB` 再做后续削减，并保留 `restricted` 伤口拦截，避免假伤口
+- 尸体护甲盒按布娃娃自身 `armors` 启用，修复死亡后 `ply.armors` 被清空导致未击穿仍生成伤口的问题
+- 钝伤吸收改为按甲板骨骼位置 + 半尺寸判定：未防护部位（腿 / 手 / 前臂 / 长官头部）不再吃减伤
 - 各兵种新增 `impact`（未击穿冲击力保留倍率）：Soldier 0.70、MachineGunner 0.60、Commander 0.70
 - 未击穿冲击力从固定 0.4 改为按兵种 `impact` 削减
 - 机枪手移速 1.05 → 1.01
@@ -12,6 +26,7 @@
 - 士兵副武器从 waz 的 FN Five-seveN 改为 ZCity 本体 Glock 26（`weapon_glock26`，与机枪手一致）
 - 新增语音通信音效：开麦开始、闭麦结束、打字发送；音频转为 44100Hz mono WAV
 - 新增落锤痛苦语音：替换 `Yell / Moan in pain` 与 ZC 被动痛哼，不加入轮盘语音库
+- `pain > 60` 时落锤痛苦声通过 `Org Think` 自动触发，带 12–20 秒冷却；手动轮盘与自动喊痛共用防叠音入口
 - 夜视仪爆头改为移除，不再掉落
 - 护甲命中特效改用 `ArmorEffectEx(..., 77)`，移除自写 `Impact`（修复 `impact_plastic` 刷屏）
 - 修正 RemorseISM 上游链接：`3759394449` → `3811532552`，补 GitHub 源码地址

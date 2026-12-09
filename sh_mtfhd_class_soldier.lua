@@ -111,40 +111,44 @@ MTFHD.ARMOR_DEFS["MTFNU7Soldier"] = {
 	torsoId = "mtfhd_armor_soldier",
 	headId  = "mtfhd_helmet_soldier",
 
-	rating     = 19,   -- 躯干 / 颈 / 腹部 / 大臂 / 骨盆
-	headRating = 14,   -- 头部（含面部，单一盒子）
+	rating     = 13.9, -- 躯干 / 颈 / 腹部 / 大臂 / 骨盆
+	headRating = 10.5, -- 头部（含面部，单一盒子）
 	blunt      = 0.70, -- 钝伤吸收 30%（伤害保留 70%）
 	impact     = 0.70, -- 冲击力保留 70%（与钝伤同值）
+
+	-- 对齐本体新护甲（ent_new_armor_* 默认值）：未击穿 60% / 击穿 80%
+	protectedMul  = 0.60,
+	penetratedMul = 0.80,
 
 	face = "mask2",
 	ears = "headphones1",
 
 	layers = {
 		["ValveBiped.Bip01_Head1"] = {
-			{ "mtfhd_helmet_soldier", 1, Vector(3, -1.5, 0), Angle(0, 0, 0), Vector(7, 7, 5), YELLOW, true, 14, "soldier_head" },
+			{ "mtfhd_helmet_soldier", 1, Vector(3, -1.5, 0), Angle(0, 0, 0), Vector(7, 7, 5), YELLOW, true, 10.5, "soldier_head" },
 		},
 		["ValveBiped.Bip01_Neck1"] = {
-			{ "mtfhd_helmet_soldier", 1, Vector(0, 0, 0), Angle(0, 0, 0), Vector(4, 4, 4), YELLOW, true, 19, "soldier_neck" },
+			{ "mtfhd_helmet_soldier", 1, Vector(0, 0, 0), Angle(0, 0, 0), Vector(4, 4, 4), YELLOW, true, 13.9, "soldier_neck" },
 		},
 		["ValveBiped.Bip01_Spine2"] = {
-			{ "mtfhd_armor_soldier", 1, Vector(3, 2, 0), Angle(0, 0, 90), Vector(11, 7, 6), GOLD, true, 19, "soldier_chest" },
+			{ "mtfhd_armor_soldier", 1, Vector(3, 2, 0), Angle(0, 0, 90), Vector(11, 7, 6), GOLD, true, 13.9, "soldier_chest" },
 		},
 		["ValveBiped.Bip01_Spine1"] = {
-			{ "mtfhd_armor_soldier", 1, Vector(0, 0, 0), Angle(0, 0, 0), Vector(7, 7, 6), GOLD, true, 19, "soldier_upperabdomen" },
+			{ "mtfhd_armor_soldier", 1, Vector(0, 0, 0), Angle(0, 0, 0), Vector(7, 7, 6), GOLD, true, 13.9, "soldier_upperabdomen" },
 		},
 		["ValveBiped.Bip01_Spine"] = {
-			{ "mtfhd_armor_soldier", 1, Vector(3, 2, 0), Angle(0, 0, 0), Vector(7, 7, 8), GOLD, true, 19, "soldier_abdomen" },
+			{ "mtfhd_armor_soldier", 1, Vector(3, 2, 0), Angle(0, 0, 0), Vector(7, 7, 8), GOLD, true, 13.9, "soldier_abdomen" },
 		},
 		["ValveBiped.Bip01_L_UpperArm"] = {
-			{ "mtfhd_armor_soldier", 1, Vector(3, -1, 0), Angle(0, 0, 90), Vector(5, 4, 4), GOLD, true, 19, "soldier_larm" },
+			{ "mtfhd_armor_soldier", 1, Vector(3, -1, 0), Angle(0, 0, 90), Vector(5, 4, 4), GOLD, true, 13.9, "soldier_larm" },
 		},
 		["ValveBiped.Bip01_R_UpperArm"] = {
-			{ "mtfhd_armor_soldier", 1, Vector(3, -1, 0), Angle(0, 0, 90), Vector(5, 4, 4), GOLD, true, 19, "soldier_rarm" },
+			{ "mtfhd_armor_soldier", 1, Vector(3, -1, 0), Angle(0, 0, 90), Vector(5, 4, 4), GOLD, true, 13.9, "soldier_rarm" },
 		},
 		-- 骨盆：前板 + 后板
 		["ValveBiped.Bip01_Pelvis"] = {
-			{ "mtfhd_armor_soldier", 1, Vector(0, 2, 4),    Angle(0, 0, 0), Vector(5.5, 4, 1), GOLD, true, 19, "soldier_pelvis_front" },
-			{ "mtfhd_armor_soldier", 1, Vector(0, 2, -5.5), Angle(0, 0, 0), Vector(5.5, 4, 1), GOLD, true, 19, "soldier_pelvis_back" },
+			{ "mtfhd_armor_soldier", 1, Vector(0, 2, 4),    Angle(0, 0, 0), Vector(5.5, 4, 1), GOLD, true, 13.9, "soldier_pelvis_front" },
+			{ "mtfhd_armor_soldier", 1, Vector(0, 2, -5.5), Angle(0, 0, 0), Vector(5.5, 4, 1), GOLD, true, 13.9, "soldier_pelvis_back" },
 		},
 	},
 }

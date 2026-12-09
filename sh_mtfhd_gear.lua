@@ -166,8 +166,8 @@ if SERVER then
 		EnsureGear(ply)
 
 		pending[ply] = (pending[ply] or 0) + 1
-		if pending[ply] > 20 then return end
-		timer.Simple(0.5, function() TryGear(ply) end)
+		if pending[ply] > 10 then return end
+		timer.Simple(1, function() TryGear(ply) end)
 	end
 
 	hook.Add("Player Spawn", "MTFHD_GearEquip", function(ply)

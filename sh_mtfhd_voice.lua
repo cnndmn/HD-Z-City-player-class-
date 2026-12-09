@@ -134,6 +134,31 @@ if SERVER then
 		ply:EmitSound(COMM_END, 75, 100, 1, CHAN_AUTO)
 	end)
 
+	-- 痛苦声统一入口：手动轮盘和自动喊痛都走这里，避免重复叠音
+	local function PlayPain(ply)
+		if not IsValid(ply) or not MTFHD.SoldierCfg(ply) then return end
+		if not ply:Alive() or (ply.organism and ply.organism.otrub) then return end
+
+		local ent = hg.GetCurrentCharacter and hg.GetCurrentCharacter(ply) or ply
+		local muffed = ply.armors and ply.armors["face"] == "mask2"
+		ent:EmitSound(PAIN_SND, muffed and 65 or 75, ply.VoicePitch or 100, 1, CHAN_AUTO, 0, muffed and 14 or 0)
+		ply.lastPhr = PAIN_SND
+		ply.phrCld = CurTime() + (SoundDuration(PAIN_SND) or 8)
+		ply.mtfhd_painAutoCD = CurTime() + math.random(12, 20)
+	end
+
+	-- 极度疼痛自动喊痛：照本体职业 Org Think 写法，只给落锤兵种用。
+	-- pain > 60 与轮盘 "Yell / Moan in pain" 的阈值一致；冷却避免每 tick 刷。
+	hook.Add("Org Think", "MTFHD_AutoPain", function(owner, org)
+		if not IsValid(owner) or not MTFHD.SoldierCfg(owner) then return end
+		if not org or not owner:Alive() or org.otrub then return end
+		if (org.pain or 0) <= 60 then return end
+		if (owner.mtfhd_painAutoCD or 0) > CurTime() then return end
+		if (owner.phrCld or 0) > CurTime() then return end
+
+		PlayPain(owner)
+	end)
+
 	-- 禁用 ZC 原版自动短语 / 独白：本兵种只保留自定义语音轮盘（mtfhd_voice）。
 	--   Yell / Moan in pain 用落锤痛苦声替代；其余 ZC 短语拒绝。
 	hook.Remove("HG_CanDoPhrase", "MTFHD_PhraseHijack")
@@ -142,11 +167,7 @@ if SERVER then
 		if not ply:Alive() or (ply.organism and ply.organism.otrub) then return true end
 
 		if ply.organism and (ply.organism.pain or 0) > 60 then
-			local ent = hg.GetCurrentCharacter and hg.GetCurrentCharacter(ply) or ply
-			local muffed = ply.armors and ply.armors["face"] == "mask2"
-			ent:EmitSound(PAIN_SND, muffed and 65 or 75, ply.VoicePitch or 100, 1, CHAN_AUTO, 0, muffed and 14 or 0)
-			ply.lastPhr = PAIN_SND
-			ply.phrCld = CurTime() + (SoundDuration(PAIN_SND) or 8)
+			PlayPain(ply)
 			return true
 		end
 

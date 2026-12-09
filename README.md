@@ -12,22 +12,22 @@
 
 | 注册键 | 显示名 | 模型 | 主 / 副武器 | 躯干 / 头部护甲 | 钝伤 / 冲击保留 |
 |---|---|---|---|---|---|
-| `MTFNU7Soldier` | MTF NU7 HD Soldier | Nu-7 Autorifleman | M4A1 / Glock 26 | 19 / 14 | 0.70 / 0.70 |
-| `MTFNU7MachineGunner` | MTF NU7 HD Machine Gunner | Nu-7 Exo | M249 / Glock 26 | 22 / 16 | 0.60 / 0.60 |
-| `MTFNU7Commander` | MTF NU7 HD Commander | Nu-7 Officer | Desert Eagle / — | 19 / **无甲** | 0.70 / 0.70 |
+| `MTFNU7Soldier` | MTF NU7 HD Soldier | Nu-7 Autorifleman | M4A1 / Glock 26 | 13.9 / 10.5 | 0.70 / 0.70 |
+| `MTFNU7MachineGunner` | MTF NU7 HD Machine Gunner | Nu-7 Exo | M249 / Glock 26 | 14.4 / 13 | 0.60 / 0.60 |
+| `MTFNU7Commander` | MTF NU7 HD Commander | Nu-7 Officer | Desert Eagle / — | 13.9 / **无甲** | 0.70 / 0.70 |
 
 ### 系统
 
-- **分层防弹**：按骨骼分区挂甲板（头 / 颈 / 胸 / 腹 / 骨盆 / 大臂），每块独立防护值；被挡下的子弹不产生枪伤、不流血，并转为钝伤
-- **钝伤吸收**：伤害链最前置结算（`PreHomigradDamage`），每兵种独立配置
+- **分层防弹**：按骨骼分区挂甲板（头 / 颈 / 胸 / 腹 / 骨盆 / 大臂），每块独立防护值；被挡下的子弹先转为钝器伤害再削减，不产生枪伤 / 流血贴图
+- **尸体护甲**：布娃娃按自身 `armors` 启用护甲盒，修复本体死亡后 `armors` 被清空导致“未击穿也有伤口”的问题
+- **钝伤吸收**：伤害链最前置结算（`PreHomigradDamage`），只在该发子弹命中实际甲板范围时生效；腿 / 手 / 前臂 / 无头甲职业的头部不吃减伤
 - **冲击力削减**：未击穿时按兵种 `impact` 值削减 `DamageForce`（与钝伤同值）
 - **夜视仪**：Z-City 新装备系统 EYES 槽 + 轮盘开关 + 出生自动关闭 + 爆头移除（随头部消失）
-- **语音**：自定义轮盘保留 10 条 Nu-7 语音；ZC 原版自动短语对兵种禁用，Yell / Moan in pain 与被动喊痛统一替换为落锤痛苦声（不进轮盘库）
+- **语音**：自定义轮盘保留 10 条 Nu-7 语音；ZC 原版自动短语对兵种禁用，`pain > 60` 时落锤痛苦声会随轮盘项手动触发，也会通过 `Org Think` 自动喊出（12–20 秒冷却，不进轮盘库）
 - **内心独白**：落锤兵种不显示 ZC 原生文字独白 / 状态碎碎念（`HG_CanThoughts` 返回 `false`，同本体 Combine / Gordon）
 - **通信音效**：开麦开始 / 闭麦结束 / 打字发送播放 Nu-7 通信音（照联合军逻辑）
 - **体质**：移速 / 出血 / 腿力 / 耐力 / 抗疼 / 后座 / 近战攻速 / 跳跃力，全部按兵种配置
 - **防毒面具限制**：face 槽只允许 `mask2`，其它面槽装备穿戴即拒绝
-- **状态免疫**（可选）：检测到 [RemorseISM (Z-City Fork)](https://steamcommunity.com/sharedfiles/filedetails/?id=3811532552) 时启用抑郁 / 恐慌免疫
 
 ---
 
@@ -41,14 +41,6 @@
 | Z-City Content | [`3657294321`](https://steamcommunity.com/sharedfiles/filedetails/?id=3657294321) |
 | Nu-7 模型包（Autorifleman / Exo / Officer） | [`3671539653`](https://steamcommunity.com/sharedfiles/filedetails/?id=3671539653) |
 
-### 可选
-
-| 内容 | 用途 |
-|---|---|
-| [RemorseISM (Z-City Fork)](https://steamcommunity.com/sharedfiles/filedetails/?id=3811532552) `3811532552` | 抑郁 / 恐慌免疫（未安装则不启用） |
-
-缺少可选内容不会报错，对应武器/功能会被静默跳过。
-
 ---
 
 ## 安装
@@ -60,9 +52,9 @@
 启动时控制台会打印各兵种护甲加载情况：
 
 ```
-[MTFHD] 护甲已加载 MTFNU7Soldier：头部 14 / 其余 19，钝伤吸收 30%
-[MTFHD] 护甲已加载 MTFNU7MachineGunner：头部 16 / 其余 22，钝伤吸收 40%
-[MTFHD] 护甲已加载 MTFNU7Commander：头部 0 / 其余 19，钝伤吸收 30%
+[MTFHD] 护甲已加载 MTFNU7Soldier：头部 10.5 / 其余 13.9，钝伤吸收 30%
+[MTFHD] 护甲已加载 MTFNU7MachineGunner：头部 13 / 其余 14.4，钝伤吸收 40%
+[MTFHD] 护甲已加载 MTFNU7Commander：头部 0 / 其余 13.9，钝伤吸收 30%
 ```
 
 ---
@@ -115,6 +107,8 @@ lua/
 { 护甲ID, 强度, 骨骼内偏移, 骨骼内角度, 半尺寸, 调试色, true, 该板防护值, 去重标签 }
 ```
 
+可选字段 `protectedMul`：未击穿时再保留的伤害比例（对齐本体新护甲 `ProtectionDamageMul`，建议 0.60）。
+可选字段 `penetratedMul`：击穿时再保留的伤害比例（对齐本体新护甲 `PenetratedDamageMul`，建议 0.80）。
 可选字段 `blockedKeep`：未击穿时再保留的伤害比例（不写 = 只吃钝伤吸收）。
 可选字段 `impact`：未击穿时冲击力保留倍率（不写回退 `blunt`，再没有则 0.4；通常与 `blunt` 同值）。
 
@@ -124,6 +118,6 @@ lua/
 
 本项目以 **GNU Affero General Public License v3.0** 发布，见 [LICENSE](LICENSE)。
 
-本仓库包含基于 [RemorseISM (Z-City Fork)](https://steamcommunity.com/sharedfiles/filedetails/?id=3811532552)（AGPL-3.0，源码：<https://github.com/kazoo43/remorseism>）修改的代码（抑郁 / 恐慌免疫包装），修改说明见 [NOTICE.md](NOTICE.md)。
+本仓库为原创代码；引用的第三方内容（Z-City、模型包等）不随仓库分发，见 [NOTICE.md](NOTICE.md)。
 
 第三方内容（Z-City、模型包等）**不随本仓库分发**，版权归各自作者所有。

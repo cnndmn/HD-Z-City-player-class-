@@ -150,9 +150,9 @@ if SERVER then
 		end)
 	end
 else
-	-- 客户端：等文件到齐 + 职业 API 可用，最多轮询 60 秒
+	-- 客户端：等文件到齐 + 职业 API 可用，每 2 秒查一次，最多 120 秒
 	local tries = 0
-	timer.Create("MTFHD_ClientLoad", 1, 60, function()
+	timer.Create("MTFHD_ClientLoad", 2, 60, function()
 		tries = tries + 1
 		local ok, missingFile = DoLoad()
 		if ok or tries >= 60 then
