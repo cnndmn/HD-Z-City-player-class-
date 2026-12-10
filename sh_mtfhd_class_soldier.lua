@@ -48,10 +48,10 @@ MTFHD.SOLDIERS["MTFNU7Soldier"] = {
 
 	-- 体质（本体默认值全是 1）
 	PHY = {
-		SPEED_MUL     = 1.25, -- 移速 +25%
+		SPEED_MUL     = 1.08, -- 移速 +8%
 		BLEEDINGMUL   = 0.84, -- 出血速率 −16%
 		LEGSTRENGTH   = 1.25, -- 腿部力量 +25%
-		STAMINA_REGEN = 1.25, -- 耐力回复 +25%
+		STAMINA_REGEN = 1.05, -- 耐力回复 +5%
 		PAINMUL       = 0.88, -- 抗疼：本次新增痛觉 ×0.88
 		RECOILMUL     = 0.80, -- 后座 −20%
 		MELEE_SPEED   = 1.15, -- 近战攻速 ×1.15

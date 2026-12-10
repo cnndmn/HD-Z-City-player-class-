@@ -5,6 +5,7 @@
 - 适配 Z-City 2026-12 更新：护甲判定回调改为自注册（本体 classic 护甲已不再注册 `input_list`）
 - 新增 `protectedMul` / `penetratedMul`：被挡住 / 被击穿时各压一次伤害（对齐本体新护甲默认 0.60 / 0.80），同一发伤害只压一次
 - 护甲数值调整：Soldier 头部 10.5 / 躯干 13.9；Commander 无头甲 / 躯干 13.9；MachineGunner 头部 13 / 躯干 14.4
+- 体质调整：Soldier 移速 1.08 / 耐力 1.05；Commander 移速 1.1 / 耐力 1.08；MachineGunner 移速 1.01 / 耐力 1.11
 - face 槽限制扩展到新装备系统（包 `ent_zcity_equipment_base.Wear`）：本包兵种拒绝任何占用 FACE 槽的新装备
 - 移除 ISM（RemorseISM）抑郁 / 恐慌免疫包装，减少每 tick 开销
 - 移除 `hg.velocityDamage` 包装（撞压伤不再吃 `PAINMUL`），不再包装无钩子可用的全局函数
