@@ -61,7 +61,7 @@ end
 -- 被动喊痛：ZC 原生痛苦声在发出前换成落锤痛苦声（双端，照本体 EntityEmitSound 写法）
 hook.Add("EntityEmitSound", "MTFHD_PainReplace", function(data)
 	local ply = PainOwner(data.Entity)
-	if not ply or not MTFHD.SoldierCfg(ply) then return end
+	if not ply or not MTFHD.IsActive(ply) then return end
 	if not IsZCPainSound(data.SoundName) then return end
 
 	local muffed = ply.armors and ply.armors["face"] == "mask2"
@@ -105,7 +105,7 @@ if SERVER then
 	-- 点新的先停旧的：只记本模块自己播的那条，不碰本体的 lastPhr 冷却机制
 	local function PlayVoice(ply, snd)
 		if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return end
-		if not MTFHD.SoldierCfg(ply) then return end
+		if not MTFHD.IsActive(ply) then return end
 		if not MTFHD.VALID_VOICES[snd] then return end
 
 		local prev = ply.mtfhd_currentVoice
@@ -127,7 +127,7 @@ if SERVER then
 
 	-- 打字发出：联合军式通信结束音（命令以 / 或 ! 开头不触发）
 	hook.Add("HG_PlayerSay", "MTFHD_ChatComms", function(ply, txtTbl, text)
-		if not IsValid(ply) or not MTFHD.SoldierCfg(ply) then return end
+		if not IsValid(ply) or not MTFHD.IsActive(ply) then return end
 		if not ply:Alive() or (ply.organism and ply.organism.otrub) then return end
 		if isstring(text) and (string.sub(text, 1, 1) == "/" or string.sub(text, 1, 1) == "!") then return end
 
@@ -136,7 +136,7 @@ if SERVER then
 
 	-- 痛苦声统一入口：手动轮盘和自动喊痛都走这里，避免重复叠音
 	local function PlayPain(ply)
-		if not IsValid(ply) or not MTFHD.SoldierCfg(ply) then return end
+		if not IsValid(ply) or not MTFHD.IsActive(ply) then return end
 		if not ply:Alive() or (ply.organism and ply.organism.otrub) then return end
 
 		local ent = hg.GetCurrentCharacter and hg.GetCurrentCharacter(ply) or ply
@@ -150,7 +150,7 @@ if SERVER then
 	-- 极度疼痛自动喊痛：照本体职业 Org Think 写法，只给落锤兵种用。
 	-- pain > 60 与轮盘 "Yell / Moan in pain" 的阈值一致；冷却避免每 tick 刷。
 	hook.Add("Org Think", "MTFHD_AutoPain", function(owner, org)
-		if not IsValid(owner) or not MTFHD.SoldierCfg(owner) then return end
+		if not IsValid(owner) or not MTFHD.IsActive(owner) then return end
 		if not org or not owner:Alive() or org.otrub then return end
 		if (org.pain or 0) <= 60 then return end
 		if (owner.mtfhd_painAutoCD or 0) > CurTime() then return end
@@ -163,7 +163,7 @@ if SERVER then
 	--   Yell / Moan in pain 用落锤痛苦声替代；其余 ZC 短语拒绝。
 	hook.Remove("HG_CanDoPhrase", "MTFHD_PhraseHijack")
 	hook.Add("HG_CanDoPhrase", "MTFHD_BlockPhrase", function(ply)
-		if not IsValid(ply) or not MTFHD.SoldierCfg(ply) then return end
+		if not IsValid(ply) or not MTFHD.IsActive(ply) then return end
 		if not ply:Alive() or (ply.organism and ply.organism.otrub) then return true end
 
 		if ply.organism and (ply.organism.pain or 0) > 60 then
@@ -178,7 +178,7 @@ end
 if CLIENT then
 	-- 开麦 / 闭麦：联合军式通信音（客户端事件，照 sh_combine.lua 的写法）
 	local function IsMTFHDVoice(ply)
-		return IsValid(ply) and ply:Alive() and MTFHD.SoldierCfg(ply)
+		return IsValid(ply) and ply:Alive() and MTFHD.IsActive(ply)
 	end
 
 	hook.Add("PlayerStartVoice", "MTFHD_CommStart", function(ply)
@@ -211,7 +211,7 @@ if CLIENT then
 	hook.Add("radialOptions", "zz_MTFHD_VoiceWheel", function()
 		local ply = LocalPlayer()
 		if not IsValid(ply) or not ply:Alive() then return end
-		if not MTFHD.SoldierCfg(ply) then return end
+		if not MTFHD.IsActive(ply) then return end
 
 		local org = ply.organism or {}
 		if org.otrub or org.canmove == false then return end

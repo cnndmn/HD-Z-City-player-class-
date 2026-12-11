@@ -93,8 +93,13 @@ MTFHD.SOLDIERS["MTFNU7Commander"] = {
 	-- 护甲件 ID：头部无甲（head = nil），所以只穿躯干件
 	ARMOR = {
 		torso = "mtfhd_armor_commander",
-		face  = "mask2",        -- 防毒面具
+		face  = "mask2",        -- 防毒面具（默认发这一件）
 		ears  = "headphones1",  -- 耳机
+
+		-- face 槽白名单（在 face 之外额外允许的装备；其它面槽装备一律拒绝）
+		--   "mask1"               = 经典护甲里的防弹面罩
+		--   "ent_new_armor_mask1" = 新版装备实体 Balistic Mask（占 HEAD/FACE/EYES）
+		faceExtra = { "mask1", "ent_new_armor_mask1" },
 	},
 }
 

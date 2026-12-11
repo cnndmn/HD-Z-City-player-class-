@@ -225,6 +225,9 @@ if SERVER then
 		local owner = org.owner
 		if not IsValid(owner) then return 0 end
 
+		-- 皮肤检查：当前模型不是本包 Nu-7 → 整套护甲机制不运行
+		if MTFHD.IsActive and not MTFHD.IsActive(owner) then return 0 end
+
 		local def = MTFHD.ARMOR_BY_ID[armorID]
 		local fallback = def and (def.rating or 10) or 10
 
@@ -364,6 +367,9 @@ if SERVER then
 		if not dmgInfo:IsDamageType(DMG_BULLET + DMG_BUCKSHOT) then return end
 
 		local def = IsValid(ply) and MTFHD.ARMOR_DEFS[ply.PlayerClassName]
+		if not def then return end
+		-- 皮肤检查：当前模型不是本包 Nu-7 → 不吃钝伤吸收
+		if MTFHD.IsActive and not MTFHD.IsActive(ply) then return end
 		if not HitProtectedBone(ply, def, dmgInfo) then return end
 
 		dmgInfo:ScaleDamage(def.blunt or 1)

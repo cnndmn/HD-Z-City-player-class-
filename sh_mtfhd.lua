@@ -40,6 +40,28 @@ function MTFHD.SoldierCfg(ply)
 	return MTFHD.SOLDIERS[ply.PlayerClassName]
 end
 
+-- 是否"生效"：兵种键 + 当前模型必须正是本包引用的 Nu-7 皮肤。
+--   玩家换了别的皮肤 → 所有机制不运行（CheckSkin 负责提示 + 清理）。
+function MTFHD.IsActive(ply)
+	local cfg = MTFHD.SoldierCfg(ply)
+	if not cfg or not cfg.MODEL then return nil end
+	if ply:GetModel() ~= cfg.MODEL then return nil end
+	return cfg
+end
+
+-- face 槽白名单：默认只允许 cfg.ARMOR.face，cfg.ARMOR.faceExtra 里的额外放行
+--   （例如指挥官允许经典 mask1 / 新版实体 ent_new_armor_mask1）
+function MTFHD.IsFaceAllowed(cfg, name)
+	if not cfg or not name then return false end
+
+	local armor = cfg.ARMOR
+	if not armor then return false end
+	if armor.face and name == armor.face then return true end
+
+	local extra = armor.faceExtra
+	return istable(extra) and table.HasValue(extra, name) or false
+end
+
 --=====================================================================
 -- 模型来源校验（双检）
 --   1) file.Exists：内容真的挂载了 —— 订阅 Workshop 或本地 addons 文件夹都算
@@ -357,7 +379,7 @@ end
 -- ZC 文字内心独白：本体 Combine / Gordon 用 HG_CanThoughts 返回 false 关掉。
 --   这里只对本包兵种返回 false，其他职业仍走本体提示。
 hook.Add("HG_CanThoughts", "MTFHD_NoThoughts", function(ply)
-	if IsValid(ply) and MTFHD.SoldierCfg(ply) then return false end
+	if IsValid(ply) and MTFHD.IsActive(ply) then return false end
 end)
 
 --=====================================================================
@@ -369,8 +391,24 @@ for _, cfg in pairs(MTFHD.SOLDIERS) do
 end
 
 if anySpeed then
+	-- ★ 性能：移动钩子每秒会被调用几十次/人。皮肤校验在这里做 0.25 秒节流，
+	--   平时只读一个布尔值；GetModel 比较每人每秒最多 4 次。
+	--   受击 / 护甲等低频路径仍然用 MTFHD.IsActive 实时判定（切换皮肤立刻不挡弹）。
+	local SKIN_CHECK_INTERVAL = 0.25
+
 	hook.Add("HG_MovementCalc_2", "MTFHD_Speed", function(mul, ply)
-		local cfg = IsValid(ply) and MTFHD.SOLDIERS[ply.PlayerClassName]
+		if not IsValid(ply) then return end
+
+		local now = CurTime()
+		if (ply.mtfhd_skinCheckAt or 0) <= now then
+			ply.mtfhd_skinCheckAt = now + SKIN_CHECK_INTERVAL
+			if MTFHD.CheckSkin then MTFHD.CheckSkin(ply) end
+		end
+
+		-- 缓存判定：false = 已确认换了皮肤（CheckSkin 负责清理与提示）
+		if ply.mtfhd_skinOK == false then return end
+
+		local cfg = MTFHD.SoldierCfg(ply)
 		if not cfg then return end
 
 		local speed = cfg.PHY and cfg.PHY.SPEED_MUL or 1
@@ -405,7 +443,7 @@ if SERVER then
 	hook.Add("WeaponEquip", "MTFHD_MeleeSpeed", function(wep, ply)
 		if not IsValid(wep) or not IsValid(ply) then return end
 
-		local cfg = MTFHD.SOLDIERS[ply.PlayerClassName]
+		local cfg = IsValid(ply) and MTFHD.IsActive(ply)
 		local mul = cfg and cfg.PHY and cfg.PHY.MELEE_SPEED or 1
 
 		if mul ~= 1 then
@@ -441,7 +479,7 @@ if SERVER then
 	--   · 比自己开 timer 轮询干净（本体自己的模块也挂在这里）
 	hook.Add("Org Clear", "MTFHD_BuffsOnClear", function(org)
 		local owner = org and org.owner
-		if not IsValid(owner) or not MTFHD.SoldierCfg(owner) then return end
+		if not IsValid(owner) or not MTFHD.IsActive(owner) then return end
 		MTFHD.ApplyBuffs(owner)
 	end)
 
@@ -461,16 +499,13 @@ if SERVER then
 	-- 装备限制：face 槽只允许防毒面具（mask2），其它面罩 / 护目镜 / 面槽夜视仪一律拒绝
 	--   ★ 只判本包兵种（SoldierCfg 为 nil 的其他玩家直接放行，零影响）
 	hook.Add("CanEquipArmor", "MTFHD_ArmorRestrict", function(ply, equipment)
-		local cfg = MTFHD.SoldierCfg(ply)
+		local cfg = MTFHD.IsActive(ply)
 		if not cfg then return end
 		if not isstring(equipment) or not (hg and hg.GetArmorPlacement) then return end
 
-		local allowed = cfg.ARMOR and cfg.ARMOR.face
-		if not allowed then return end
-
 		local name = string.Replace(equipment, "ent_armor_", "")
 		local placement = hg.GetArmorPlacement(name)
-		if placement == "face" and name ~= allowed then return false end
+		if placement == "face" and not MTFHD.IsFaceAllowed(cfg, name) then return false end
 	end)
 
 	-- 新装备系统（ent_new_armor_* / ent_new_nvg_base）走 ENT:Wear，
@@ -489,9 +524,16 @@ if SERVER then
 		local FACE_SLOT = ZC_ARMOR_SLOT_FACE or 5
 
 		function base.Wear(self, entUser, ...)
-			if IsValid(entUser) and MTFHD.SoldierCfg(entUser) then
-				local slots = self.SlotOccupation
-				if istable(slots) and slots[FACE_SLOT] then return end
+			if IsValid(entUser) then
+				local cfg = MTFHD.IsActive(entUser)
+				if cfg then
+					local slots = self.SlotOccupation
+					if istable(slots) and slots[FACE_SLOT] then
+						-- 白名单：指挥官允许 Balistic Mask 等，其余占用 FACE 的新装备拒绝
+						local cls = self.GetClass and self:GetClass() or ""
+						if not MTFHD.IsFaceAllowed(cfg, cls) then return end
+					end
+				end
 			end
 
 			return nativeWear(self, entUser, ...)
@@ -506,7 +548,7 @@ if SERVER then
 	local function EnforceFaceArmor(ply)
 		if not IsValid(ply) then return end
 
-		local cfg = MTFHD.SoldierCfg(ply)
+		local cfg = MTFHD.IsActive(ply)
 		local allowed = cfg and cfg.ARMOR and cfg.ARMOR.face
 		if not allowed then return end
 
@@ -514,23 +556,76 @@ if SERVER then
 		if not armors then return end
 
 		local cur = armors["face"]
-		if cur == nil or cur == allowed then return end
+		if cur == nil or MTFHD.IsFaceAllowed(cfg, cur) then return end
 
 		armors["face"] = nil
 		if ply.SyncArmor then ply:SyncArmor() end
 	end
 	MTFHD.EnforceFaceArmor = EnforceFaceArmor
 
+	--=================================================================
+	-- 皮肤检查：当前模型必须是本包引用的 Nu-7 模型，否则整套机制不运行
+	--   换皮肤 → 清体质 / 卸护甲 / 卸夜视仪 / 还原名字，并打印英文控制台提示
+	--   换回 Nu-7 → 自动恢复（体质 / 护甲 / 夜视仪 / 名字）
+	--   只在状态切换时打印，出生初始化不刷屏
+	--=================================================================
+	function MTFHD.CheckSkin(ply)
+		if not IsValid(ply) then return end
+
+		local cfg = MTFHD.SoldierCfg(ply)
+		if not cfg then
+			ply.mtfhd_skinOK = nil
+			return
+		end
+
+		local ok = ply:GetModel() == cfg.MODEL
+
+		if ply.mtfhd_skinOK == nil then -- 首次记录，静默
+			ply.mtfhd_skinOK = ok
+			return
+		end
+		if ply.mtfhd_skinOK == ok then return end
+		ply.mtfhd_skinOK = ok
+
+		if ok then
+			MTFHD.ApplyBuffs(ply)
+			MTFHD.GiveGear(ply)
+			MTFHD.ZCSetName(ply)
+			if MTFHD.EnsureGear then MTFHD.EnsureGear(ply) end
+
+			print("[MTFHD] Nu-7 model detected for " .. tostring(ply:Nick()) .. " - MTF Nu-7 features enabled.")
+			ply:PrintMessage(HUD_PRINTCONSOLE, "[MTFHD] Nu-7 model detected. MTF Nu-7 features enabled.")
+		else
+			MTFHD.ClearBuffs(ply)
+			if MTFHD.RemoveArmor then MTFHD.RemoveArmor(ply, ply.PlayerClassName) end
+			if MTFHD.RemoveGear then MTFHD.RemoveGear(ply) end
+			MTFHD.ZCRestoreName(ply)
+
+			print(string.format("[MTFHD] %s changed model to '%s' (not the Nu-7 model) - MTF Nu-7 features disabled.",
+				tostring(ply:Nick()), tostring(ply:GetModel())))
+			ply:PrintMessage(HUD_PRINTCONSOLE, "[MTFHD] Your player model is not the Nu-7 model. MTF Nu-7 features are disabled until you switch back.")
+		end
+	end
+
 	hook.Add("Player Spawn", "MTFHD_FaceRestrict", function(ply)
-		timer.Simple(0, function() EnforceFaceArmor(ply) end)
+		timer.Simple(0, function()
+			EnforceFaceArmor(ply)
+			MTFHD.CheckSkin(ply)
+		end)
 	end)
 	hook.Add("PlayerInitialSpawn", "MTFHD_FaceRestrict", function(ply)
-		timer.Simple(0.5, function() EnforceFaceArmor(ply) end)
+		timer.Simple(0.5, function()
+			EnforceFaceArmor(ply)
+			MTFHD.CheckSkin(ply)
+		end)
 	end)
 
-	-- 低频兜底扫描（2 秒一次）：只在有错误 face 件时才动手，正常情况只是几次表读
+	-- 低频兜底扫描（5 秒一次）：face 兜底 + 皮肤检查；正常情况只是几次表读
 	timer.Create("MTFHD_FaceRestrictSweep", 5, 0, function()
-		for _, p in ipairs(player.GetAll()) do EnforceFaceArmor(p) end
+		for _, p in ipairs(player.GetAll()) do
+			EnforceFaceArmor(p)
+			MTFHD.CheckSkin(p)
+		end
 	end)
 
 	--=================================================================
@@ -575,7 +670,7 @@ if SERVER then
 		if before then
 			local painadd = org.painadd or 0
 			if painadd > before then
-				local scfg = MTFHD.SOLDIERS[owner.PlayerClassName]
+				local scfg = MTFHD.IsActive(owner)
 				local pmul = scfg and ((scfg.PHY or {}).PAINMUL or 1) or 1
 				org.painadd = before + (painadd - before) * pmul
 			end
@@ -595,7 +690,7 @@ if SERVER then
 	local footstepCache = {}
 
 	hook.Add("HG_PlayerFootstep", "MTFHD_Footsteps", function(ply, pos, foot, sound, volume, rf)
-		if not (IsValid(ply) and ply:Alive() and MTFHD.SOLDIERS[ply.PlayerClassName]) then return end
+		if not (IsValid(ply) and ply:Alive() and MTFHD.IsActive(ply)) then return end
 
 		local ent = hg.GetCurrentCharacter(ply)
 		if ply:IsWalking() or ply:Crouching() or ent ~= ply then return end

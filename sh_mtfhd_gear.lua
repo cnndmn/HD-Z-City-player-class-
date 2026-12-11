@@ -63,16 +63,19 @@ if SERVER then
 
 	local function EnsureGear(ply)
 		if not IsValid(ply) or not ply:IsPlayer() then return end
+
+		-- 皮肤校验：模型不是本包 Nu-7 → 不穿夜视仪（重试链会等模型恢复后再补）
+		if MTFHD.IsActive and not MTFHD.IsActive(ply) then return end
+
 		ply.armors = ply.armors or {}
 		ply.armors_health = ply.armors_health or {}
 		ply.mtfhd_gearOwner = true -- 爆头归属标记（不随 CLASS.Off 清）
 
-		-- 夜视仪：EYES 槽已被别的装备占用时先卸下，避免两件并存
+		-- 夜视仪：EYES 槽已被别的装备占用时【不抢】
+		--   （例如指挥官戴 Balistic Mask，它同时占 HEAD / FACE / EYES）
 		if not IsValid(FindNVGEnt(ply)) and not ply.mtfhd_headBlown then
 			local occ = ply.GetEquipmentBySlot and ply:GetEquipmentBySlot(EYES_SLOT)
-			if IsValid(occ) and occ.GetClass and occ:GetClass() ~= NVG_ENT and occ.Unwear then
-				occ:Unwear(ply)
-			end
+			if IsValid(occ) then return end
 
 			local nvg = ents.Create(NVG_ENT)
 			if IsValid(nvg) then
@@ -165,6 +168,9 @@ if SERVER then
 
 		EnsureGear(ply)
 
+		-- 已经穿上了就不必再重试
+		if IsValid(FindNVGEnt(ply)) then return end
+
 		pending[ply] = (pending[ply] or 0) + 1
 		if pending[ply] > 10 then return end
 		timer.Simple(1, function() TryGear(ply) end)
@@ -211,6 +217,7 @@ if CLIENT then
 	hook.Add("radialOptions", "MTFHD_NVGWheel", function()
 		local ply = LocalPlayer()
 		if not IsValid(ply) or not ply:Alive() then return end
+		-- 客户端只按兵种判断（皮肤是否有效由服务端负责；没有夜视仪实体时下面直接返回）
 		if not MTFHD.SoldierCfg(ply) then return end
 
 		local org = ply.organism or {}
