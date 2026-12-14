@@ -1,29 +1,29 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
--- 本文件是 MTF Nu-7 Hammer Down 的一部分；许可证见仓库根目录 LICENSE。
+-- This file is part of MTF Nu-7 Hammer Down; see the LICENSE file in the repository root.
 
 --[[=====================================================================
-	MTF HD · 语音：劫持本体 "Do Phrase" 轮盘项
+	MTF HD · Voice: hijacks the base-game "Do Phrase" radial entry
 	----------------------------------------------------------------------
-	左键随机播一条，右键展开具名列表；点新的会先停旧的。
-	两条路径都判 PlayerClassName 属于本包注册的兵种（MTFNU7Soldier / MTFNU7MachineGunner 等）：
-	  1) 客户端只替换【本机】的轮盘项
-	  2) 服务端 HG_CanDoPhrase 拦截 ZC 原版自动短语 / 独白（自定义轮盘走 mtfhd_voice）
-	→ 其他玩家的语音完全不受影响。
+	Left click plays a random line, right click opens the named list; clicking a new one stops the old one first.
+	Both paths check that PlayerClassName is a class registered by this pack (MTFNU7Soldier / MTFNU7MachineGunner etc.):
+	  1) The client only replaces the radial entry on the local player
+	  2) The server's HG_CanDoPhrase blocks ZC's original automatic phrases / monologues (the custom wheel goes through mtfhd_voice)
+	→ Other players' voice lines are completely unaffected.
 
-	★ 音频格式（GMod 硬限制）：
-	  只认 WAV / MP3（44100 / 22050 / 11025 Hz）/ OGG。
-	  MP3 采样率不对会被引擎直接拒绝且【没有 Lua 报错】，表现为点了没声音。
+	★ Audio formats (hard GMod limits):
+	  Only WAV / MP3 (44100 / 22050 / 11025 Hz) / OGG.
+	  An MP3 with the wrong sample rate is rejected outright by the engine with no Lua error, and just shows up as no sound when clicked.
 	====================================================================]]
 
 MTFHD = MTFHD or {}
 
-local COMM_START = "nu7vo/start_output.wav" -- 开麦开始
-local COMM_END   = "nu7vo/end_output.wav"   -- 闭麦 / 打字结束
-local PAIN_SND   = "nu7vo/pain.wav"         -- 痛苦语音（不进轮盘语音表）
+local COMM_START = "nu7vo/start_output.wav" -- mic on start
+local COMM_END   = "nu7vo/end_output.wav"   -- mic off / end of typing
+local PAIN_SND   = "nu7vo/pain.wav"         -- pain voice (not in the radial voice table)
 
--- 注册网络串：util.AddNetworkString 是【服务端专属】，
--- 客户端调用会中断整个 include（E11 踩过这个坑）。函数存在才调。
--- ★ 只在服务端注册一次（原因同 gear：NetworkStringToID 未注册时返回 0，0 是真值）
+-- Register the network string: util.AddNetworkString is server-only,
+-- calling it on the client aborts the whole include (E11 fell into this trap). Only call it when the function exists.
+-- ★ Register only once on the server (same reason as gear: NetworkStringToID returns 0 when unregistered, and 0 is truthy)
 if util and util.AddNetworkString and not MTFHD._netVoice then
 	MTFHD._netVoice = true
 	util.AddNetworkString("mtfhd_voice")
@@ -31,7 +31,7 @@ end
 
 if not MTFHD.SOLDIERS then return MTFHD end
 
--- 痛苦语音：不进 MTFHD.VOICES / VALID_VOICES（轮盘里不会出现），只做替换
+-- Pain voice: not in MTFHD.VOICES / VALID_VOICES (it never appears in the wheel), used only for replacement
 local PAIN_PATTERNS = {
 	"vo/npc/male01/pain", "vo/npc/female01/pain",
 	"vo/npc/male01/moan", "vo/npc/female01/moan",
@@ -58,7 +58,7 @@ local function PainOwner(ent)
 	return nil
 end
 
--- 被动喊痛：ZC 原生痛苦声在发出前换成落锤痛苦声（双端，照本体 EntityEmitSound 写法）
+-- Passive pain cries: ZC's native pain sounds are swapped for the Hammer Down pain sound before they play (both realms, following the base-game EntityEmitSound pattern)
 hook.Add("EntityEmitSound", "MTFHD_PainReplace", function(data)
 	local ply = PainOwner(data.Entity)
 	if not ply or not MTFHD.IsActive(ply) then return end
@@ -72,7 +72,7 @@ hook.Add("EntityEmitSound", "MTFHD_PainReplace", function(data)
 	return true
 end)
 
--- 具名语音表：轮盘显示名 = 原始文件名；snd = sound/ 下相对路径（不含 sound/ 前缀）
+-- Named voice table: radial display name = the original file name; snd = path relative to sound/ (without the sound/ prefix)
 MTFHD.VOICES = {
 	{ name = "FIGHT1",    snd = "nu7vo/fight1.wav" },
 	{ name = "FIND1",     snd = "nu7vo/find1.wav" },
@@ -86,15 +86,15 @@ MTFHD.VOICES = {
 	{ name = "SEEYOU5",   snd = "nu7vo/seeyou5.wav" },
 }
 
--- 白名单：服务端只接受表内路径，防客户端注入任意音效
+-- Whitelist: the server only accepts paths from this table, preventing clients from injecting arbitrary sounds
 MTFHD.VALID_VOICES = {}
 for _, v in ipairs(MTFHD.VOICES) do
 	MTFHD.VALID_VOICES[v.snd] = true
 end
 
 if SERVER then
-	-- 把音频登记为下载资源（本地文件夹 addon 的服务器靠这个发给客户端；
-	-- Workshop 安装时随 addon 自动分发，这里是双保险）
+	-- Register the audio as downloadable resources (a server running the addon from a local folder uses this to send it to clients;
+	-- with a Workshop install it ships with the addon automatically, so this is a second safety net)
 	for _, v in ipairs(MTFHD.VOICES) do
 		resource.AddFile("sound/" .. v.snd)
 	end
@@ -102,7 +102,7 @@ if SERVER then
 		resource.AddFile("sound/" .. snd)
 	end
 
-	-- 点新的先停旧的：只记本模块自己播的那条，不碰本体的 lastPhr 冷却机制
+	-- A new line stops the old one: only track what this module itself played, leave the base lastPhr cooldown alone
 	local function PlayVoice(ply, snd)
 		if not IsValid(ply) or not ply:IsPlayer() or not ply:Alive() then return end
 		if not MTFHD.IsActive(ply) then return end
@@ -110,13 +110,13 @@ if SERVER then
 
 		local prev = ply.mtfhd_currentVoice
 		if prev and prev ~= "" then
-			ply:StopSound(prev) -- 上一条已播完时也是无害空操作
+			ply:StopSound(prev) -- harmless no-op when the previous line has already finished
 		end
 
 		ply:EmitSound(snd, 85, 100, 1, CHAN_AUTO)
 		ply.mtfhd_currentVoice = snd
 
-		-- lastPhr 让本体死亡/倒地时能顺带停掉；phrCld 只短暂压制本体自动短语
+		-- lastPhr lets the base game stop it on death/down; phrCld only briefly suppresses the base automatic phrases
 		ply.lastPhr = snd
 		ply.phrCld = CurTime() + 0.8
 	end
@@ -125,7 +125,7 @@ if SERVER then
 		PlayVoice(ply, net.ReadString())
 	end)
 
-	-- 打字发出：联合军式通信结束音（命令以 / 或 ! 开头不触发）
+	-- Sent by typing: Combine-style comm end sound (does not trigger for commands starting with / or !)
 	hook.Add("HG_PlayerSay", "MTFHD_ChatComms", function(ply, txtTbl, text)
 		if not IsValid(ply) or not MTFHD.IsActive(ply) then return end
 		if not ply:Alive() or (ply.organism and ply.organism.otrub) then return end
@@ -134,7 +134,7 @@ if SERVER then
 		ply:EmitSound(COMM_END, 75, 100, 1, CHAN_AUTO)
 	end)
 
-	-- 痛苦声统一入口：手动轮盘和自动喊痛都走这里，避免重复叠音
+	-- Single entry point for pain sounds: the manual wheel and the automatic pain cries both go through here, avoiding duplicate stacking
 	local function PlayPain(ply)
 		if not IsValid(ply) or not MTFHD.IsActive(ply) then return end
 		if not ply:Alive() or (ply.organism and ply.organism.otrub) then return end
@@ -147,8 +147,8 @@ if SERVER then
 		ply.mtfhd_painAutoCD = CurTime() + math.random(12, 20)
 	end
 
-	-- 极度疼痛自动喊痛：照本体职业 Org Think 写法，只给落锤兵种用。
-	-- pain > 60 与轮盘 "Yell / Moan in pain" 的阈值一致；冷却避免每 tick 刷。
+	-- Automatic pain cries at extreme pain: follows the base-class Org Think pattern, for Hammer Down classes only.
+	-- pain > 60 matches the threshold of the radial "Yell / Moan in pain"; the cooldown stops it firing every tick.
 	hook.Add("Org Think", "MTFHD_AutoPain", function(owner, org)
 		if not IsValid(owner) or not MTFHD.IsActive(owner) then return end
 		if not org or not owner:Alive() or org.otrub then return end
@@ -159,8 +159,8 @@ if SERVER then
 		PlayPain(owner)
 	end)
 
-	-- 禁用 ZC 原版自动短语 / 独白：本兵种只保留自定义语音轮盘（mtfhd_voice）。
-	--   Yell / Moan in pain 用落锤痛苦声替代；其余 ZC 短语拒绝。
+	-- Disable ZC's original automatic phrases / monologues: this class keeps only the custom voice wheel (mtfhd_voice).
+	--   Yell / Moan in pain is replaced by the Hammer Down pain sound; all other ZC phrases are rejected.
 	hook.Remove("HG_CanDoPhrase", "MTFHD_PhraseHijack")
 	hook.Add("HG_CanDoPhrase", "MTFHD_BlockPhrase", function(ply)
 		if not IsValid(ply) or not MTFHD.IsActive(ply) then return end
@@ -171,12 +171,12 @@ if SERVER then
 			return true
 		end
 
-		return true -- 其余 ZC 原版随机短语 / 自动独白全部拒绝
+		return true -- reject all other ZC original random phrases / automatic monologues
 	end)
 end
 
 if CLIENT then
-	-- 开麦 / 闭麦：联合军式通信音（客户端事件，照 sh_combine.lua 的写法）
+	-- Mic on / off: Combine-style comm sounds (client events, following the sh_combine.lua pattern)
 	local function IsMTFHDVoice(ply)
 		return IsValid(ply) and ply:Alive() and MTFHD.IsActive(ply)
 	end
@@ -193,7 +193,7 @@ if CLIENT then
 	end)
 
 	local function SendVoice(snd)
-		-- 防炸：服务端还没注册该网络串时（例如中途热重载），net.Start 会直接报错
+		-- Safety: if the server has not registered this network string yet (e.g. a hot reload midway), net.Start errors out
 		local ok = pcall(net.Start, "mtfhd_voice")
 		if not ok then
 			if not MTFHD._warnedVoiceNet then
@@ -206,8 +206,8 @@ if CLIENT then
 		net.SendToServer()
 	end
 
-	-- 只【替换】本体 "Do Phrase" 项，不额外加新项（避免出现两个语音菜单）
-	-- hook 名 zz_ 前缀尽量排在本体 "4" 之后；没匹配到就靠服务端兜底
+	-- Only replace the base-game "Do Phrase" entry, never add another one (avoids two voice menus)
+	-- The zz_ prefix on the hook name tries to sort after the base "4"; if nothing matches, the server side is the fallback
 	hook.Add("radialOptions", "zz_MTFHD_VoiceWheel", function()
 		local ply = LocalPlayer()
 		if not IsValid(ply) or not ply:Alive() then return end
@@ -216,8 +216,8 @@ if CLIENT then
 		local org = ply.organism or {}
 		if org.otrub or org.canmove == false then return end
 
-		-- ★ 极度疼痛时保留本体原版轮盘项（它会显示 "Yell in pain" / "Moan in pain"
-		--   并按 pain 播原版疼痛喊叫），这里不替换
+		-- ★ At extreme pain keep the base-game radial entry (it shows "Yell in pain" / "Moan in pain"
+		--   and plays the original pain yell based on pain), do not replace it here
 		if (org.pain or 0) > 60 then return end
 
 		local opts = hg and hg.radialOptions

@@ -1,47 +1,47 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
--- 本文件是 MTF Nu-7 Hammer Down 的一部分；许可证见仓库根目录 LICENSE。
+-- This file is part of MTF Nu-7 Hammer Down; see the LICENSE file in the repository root.
 
 --[[=====================================================================
-	许可：GNU Affero General Public License v3.0
-	      完整文本：https://www.gnu.org/licenses/agpl-3.0.txt
-	      （gmpublisher 打包时不认根目录非内容文件，所以不在包根放 LICENSE/NOTICE）
+	License: GNU Affero General Public License v3.0
+	      Full text: https://www.gnu.org/licenses/agpl-3.0.txt
+	      (gmpublisher does not treat non-content files in the root as package content, so no LICENSE/NOTICE is placed in the package root)
 
-	本文件为原创代码，不含任何第三方插件的改写。
+	This file is original code and contains no rewritten third-party addons.
 ====================================================================]]
 
 --[[=====================================================================
-	MTF HD · 职业通用机制（不含任何兵种数值）
+	MTF HD · Shared class mechanics (no per-class stats)
 
-	兵种数据全部在：lua/mtfhd/soldiers/sh_mtfhd_class_*.lua
-	加兵种 = 复制一个兵种文件（含职业 / 模型 / 武器 / 体质 / 护甲 ID + 护甲部位数值）
+	All class data lives in: lua/mtfhd/soldiers/sh_mtfhd_class_*.lua
+	Add a class = copy a class file (class / model / weapons / physique / armor ID + per-slot armor values)
 
-	本文件只做：注册职业、外观、体质入账、护甲/夜视仪/语音/钩子等通用逻辑。
-	★ 接口备忘（已逐条对照 Z-City 本体源码）：
-	  1) 注册职业：player.RegClass(键名)，CLASS.On / Off / GiveEquipment。
-	  2) 装备派发：CLASS.On 里 self:PlayerClassEvent("GiveEquipment", self.subClass)。
-	     不要写 self:GiveEquipment(...)（self 是玩家，不是 CLASS 表）。
-	  3) 外观：本体全局函数 ApplyAppearance(ply, tbl, bRandom, bResponeIsValid, bUseCahsed)，
-	     没有 hg.ApplyAppearance。固定模型 = 随机外观之后再 SetModel。
-	  4) 装备：hg.AddArmor(ply, "vest8")，按 hg.armor[槽位][名字] 查表，
-	     槽位只有 torso / head / face / ears。缺插件会自动跳过。
-	  5) 发枪：ply:GiveSwep(class 或 class 表, 弹匣倍数) —— 本体自带，自动填弹匣 + 发弹药。
+	This file only handles: class registration, appearance, physique bookkeeping, and shared armor / NVG / voice / hook logic.
+	★ API notes (checked line by line against the Z-City core source):
+	  1) Class registration: player.RegClass(keyName), CLASS.On / Off / GiveEquipment.
+	  2) Equipment dispatch: inside CLASS.On, call self:PlayerClassEvent("GiveEquipment", self.subClass).
+	     Do not write self:GiveEquipment(...) (self is the player, not the CLASS table).
+	  3) Appearance: use the core global function ApplyAppearance(ply, tbl, bRandom, bResponeIsValid, bUseCahsed);
+	     there is no hg.ApplyAppearance. Fixed model = SetModel after the random appearance.
+	  4) Equipment: hg.AddArmor(ply, "vest8"), looked up through hg.armor[slot][name];
+	     the slots are only torso / head / face / ears. Missing addons are skipped automatically.
+	  5) Giving guns: ply:GiveSwep(class or class table, mag multiplier) — built into the core, auto-fills the mag + hands out ammo.
 ====================================================================]]
 
 MTFHD = MTFHD or {}
 MTFHD.SOLDIERS = MTFHD.SOLDIERS or {}
 
--- 通用常量（兵种文件里各自写自己的颜色/数值，这里只是兜底与门控用）
-MTFHD.COLOR           = MTFHD.COLOR or Color(64, 64, 64) -- 深灰色兜底
+-- Shared constants (each class file defines its own colors/stats; these are only fallbacks and gating values)
+MTFHD.COLOR           = MTFHD.COLOR or Color(64, 64, 64) -- dark gray fallback
 MTFHD.DEFAULT_SOLDIER = MTFHD.DEFAULT_SOLDIER or "MTFNU7Soldier"
 
--- 查某个玩家对应的兵种配置（不是本包职业 → nil）
+-- Look up the class config for a player (not one of this package's classes -> nil)
 function MTFHD.SoldierCfg(ply)
 	if not IsValid(ply) then return nil end
 	return MTFHD.SOLDIERS[ply.PlayerClassName]
 end
 
--- 是否"生效"：兵种键 + 当前模型必须正是本包引用的 Nu-7 皮肤。
---   玩家换了别的皮肤 → 所有机制不运行（CheckSkin 负责提示 + 清理）。
+-- Whether this package is "active": the class key and the current model must be exactly the Nu-7 skin referenced by this package.
+--   Player switched to another skin -> all mechanics stop (CheckSkin handles the notice + cleanup).
 function MTFHD.IsActive(ply)
 	local cfg = MTFHD.SoldierCfg(ply)
 	if not cfg or not cfg.MODEL then return nil end
@@ -49,8 +49,8 @@ function MTFHD.IsActive(ply)
 	return cfg
 end
 
--- face 槽白名单：默认只允许 cfg.ARMOR.face，cfg.ARMOR.faceExtra 里的额外放行
---   （例如指挥官允许经典 mask1 / 新版实体 ent_new_armor_mask1）
+-- face slot whitelist: by default only cfg.ARMOR.face is allowed; extras in cfg.ARMOR.faceExtra are also permitted
+--   (for example the commander allows the classic mask1 / the new entity ent_new_armor_mask1)
 function MTFHD.IsFaceAllowed(cfg, name)
 	if not cfg or not name then return false end
 
@@ -63,10 +63,10 @@ function MTFHD.IsFaceAllowed(cfg, name)
 end
 
 --=====================================================================
--- 模型来源校验（双检）
---   1) file.Exists：内容真的挂载了 —— 订阅 Workshop 或本地 addons 文件夹都算
---   2) engine.GetAddons：若是 Workshop 安装，必须是作者那一条且 mounted（被禁用返回 false）
---   ★ 不拿 wsid 当硬门槛：wiki 明确 engine.GetAddons() 不含文件夹安装的 addon
+-- Model source check (double check)
+--   1) file.Exists: the content is actually mounted — a Workshop subscription or a local addons folder both count
+--   2) engine.GetAddons: if installed from the Workshop it must be the author's entry and mounted (disabled returns false)
+--   ★ Not using wsid as a hard gate: the wiki states engine.GetAddons() does not include folder-installed addons
 --=====================================================================
 function MTFHD.HasModelAddon(cfg)
 	cfg = cfg or MTFHD.SOLDIERS[MTFHD.DEFAULT_SOLDIER]
@@ -76,25 +76,25 @@ function MTFHD.HasModelAddon(cfg)
 	if addons then
 		for _, a in ipairs(addons) do
 			if tostring(a.wsid) == cfg.MODEL_WSID then
-				return a.mounted ~= false -- 本地禁用了这个模型 mod → false
+				return a.mounted ~= false -- this model mod was disabled locally -> false
 			end
 		end
 	end
 
-	return true -- 文件夹安装 / 浮动 gma：不在列表里但文件存在，放行
+	return true -- folder install / loose gma: not in the list but the file exists, so allow it
 end
 
 
 --=====================================================================
--- ZC 本地名字前缀（只动 NWString("PlayerName") + 玩家颜色）
---   zchat 用 ply:GetPlayerColor():ToColor() + GetNWString("PlayerName") 显示
---   （zchat/sh_chat.lua:259-260）→ 所以名字颜色 = 玩家颜色
---   ply:Nick()（计分板 / Steam 名）完全不受影响
+-- ZC local name prefix (only touches NWString("PlayerName") + the player color)
+--   zchat displays via ply:GetPlayerColor():ToColor() + GetNWString("PlayerName")
+--   (zchat/sh_chat.lua:259-260) -> so the name color = the player color
+--   ply:Nick() (scoreboard / Steam name) is completely unaffected
 --=====================================================================
 local function ZCBaseName(ply, prefix)
 	local base = ply:GetNWString("PlayerName", "")
 	if base == "" then return ply:Nick() end
-	-- 防重复叠加
+	-- Prevent stacking duplicates
 	if string.sub(base, 1, #prefix) == prefix then
 		base = string.sub(base, #prefix + 1)
 	end
@@ -106,10 +106,10 @@ function MTFHD.ZCSetName(ply)
 	local cfg = MTFHD.SoldierCfg(ply)
 	if not cfg then return end
 
-	-- 已换到其它 ZB 阵营：不再套前缀/颜色，避免把新阵营颜色覆盖回深灰
+	-- Already switched to another ZB faction: no more prefix/color, to avoid overwriting the new faction color with dark gray
 	if ply.mtfhd_role_name and ply.mtfhd_role_name ~= cfg.display then return end
 
-	-- 只在首次进入时记原名/原色，重复调用（重生）不会把带前缀的名字当原名
+	-- Record the original name/color only on first entry, so repeated calls (respawn) don't treat the prefixed name as the original
 	if ply.mtfhd_zc_base_name == nil then
 		ply.mtfhd_zc_base_name = ZCBaseName(ply, cfg.prefix)
 	end
@@ -124,7 +124,7 @@ end
 function MTFHD.ZCRestoreName(ply)
 	if not IsValid(ply) then return end
 
-	-- 颜色和名字一起还原：否则换职业/阵营后名字颜色仍是 NU7 的深灰
+	-- Restore color and name together: otherwise the name color stays NU7 dark gray after a class/faction change
 	if ply.mtfhd_zc_base_color ~= nil then
 		ply:SetPlayerColor(ply.mtfhd_zc_base_color)
 		ply.mtfhd_zc_base_color = nil
@@ -136,7 +136,7 @@ function MTFHD.ZCRestoreName(ply)
 end
 
 --=====================================================================
--- 外观：先走本体随机外观（衣料 / 身体组 / 玩家名 NetVar 都靠它），再覆盖固定模型
+-- Appearance: run the core random appearance first (cloth / bodygroups / player name NetVar all rely on it), then override the fixed model
 --=====================================================================
 function MTFHD.ApplyAppearance(ply)
 	if not IsValid(ply) then return end
@@ -153,18 +153,18 @@ function MTFHD.ApplyAppearance(ply)
 	end
 
 	ply:SetModel(cfg.MODEL)
-	ply:SetSubMaterial() -- 清掉随机模型残留的衣料材质
+	ply:SetSubMaterial() -- clear the cloth material left behind by the random model
 	MTFHD.ApplyBodygroups(ply)
 end
 
--- 按模型反查兵种配置（尸体 / 布娃娃这类不是玩家的实体用）
+-- Look up the class config by model (for non-player entities such as corpses / ragdolls)
 function MTFHD.CfgByModel(model)
 	for _, cfg in pairs(MTFHD.SOLDIERS) do
 		if cfg.MODEL == model then return cfg end
 	end
 end
 
--- 身体组件：按名字匹配（Entity:GetBodyGroups 的 BodyGroupData 有 id/name），一次遍历
+-- Bodygroups: match by name (Entity:GetBodyGroups' BodyGroupData has id/name), single pass
 function MTFHD.ApplyBodygroups(ent, cfg)
 	if not IsValid(ent) then return end
 	cfg = cfg or MTFHD.SoldierCfg(ent) or MTFHD.CfgByModel(ent:GetModel())
@@ -179,8 +179,8 @@ function MTFHD.ApplyBodygroups(ent, cfg)
 end
 
 --=====================================================================
--- 外部引用：客户端从作者 Workshop 页面下载 Nu-7 模型（本包不含模型/材质）
---   本体自己也是这么声明的（loader.lua 顶部 resource.AddWorkshop ×2）
+-- External references: clients download the Nu-7 model from the author's Workshop page (this package ships no models/materials)
+--   The core declares them the same way (loader.lua top, resource.AddWorkshop x2)
 --=====================================================================
 if SERVER then
 	local wsids = {}
@@ -193,16 +193,16 @@ if SERVER then
 end
 
 --=====================================================================
--- 体质：直接覆写 organism 字段（幂等，可重复调用）
---   ★ 体力是表（org.stamina），只有 regen 是乘区；range / max 由本体每帧重算，不碰
---   ★ 出生时 "Player Spawn" 会走 hg.organism.Clear 把全部字段复位，所以要补挂一次
+-- Physique: overwrite the organism fields directly (idempotent, safe to call repeatedly)
+--   ★ stamina is a table (org.stamina); only regen is a multiplier; range / max are recalculated by the core every frame and are untouched
+--   ★ On spawn "Player Spawn" runs hg.organism.Clear which resets every field, so we re-apply once
 --=====================================================================
 
--- 只发给该玩家本人（net.Send），不是广播 → 不会污染其他玩家
+-- Sent only to that player (net.Send), not broadcast -> won't pollute other players
 local function SyncBuffs(org)
 	if not SERVER or not hg.send_organism or not IsValid(org.owner) then return end
 
-	-- fullsend = 客户端整表覆盖（本体 cl_statistics.lua:35 的 force 分支）
+	-- fullsend = client overwrites the whole table (the force branch in the core cl_statistics.lua:35)
 	org.owner.fullsend = true
 	hg.send_organism(org, org.owner)
 end
@@ -212,8 +212,8 @@ function MTFHD.ApplyBuffs(ply)
 	local cfg = MTFHD.SoldierCfg(ply)
 	if not org or not cfg then return end
 
-	-- ★ 首次进入本职业时记录"原本的字段值"，离开时据此还原，
-	--   而不是硬写常量（避免把别的插件设过的值也抹成默认）。
+	-- ★ On first entering this class, record the "original field values" so leaving can restore them,
+	--   instead of hard-writing constants (which would wipe values set by other addons back to defaults).
 	if ply.mtfhd_buffsPrev == nil then
 		ply.mtfhd_buffsPrev = {
 			bleedingmul = org.bleedingmul,
@@ -230,7 +230,7 @@ function MTFHD.ApplyBuffs(ply)
 	org.recoilmul   = phy.RECOILMUL or 1
 	if org.stamina then org.stamina.regen = phy.STAMINA_REGEN or 1 end
 
-	-- 跳跃力：本体 sh_inertia.lua:516 每帧读 ply.JumpPowerMul（默认 1）
+	-- Jump power: the core sh_inertia.lua:516 reads ply.JumpPowerMul every frame (default 1)
 	ply.JumpPowerMul = phy.JUMPPOWER or nil
 
 	SyncBuffs(org)
@@ -242,9 +242,9 @@ function MTFHD.ClearBuffs(ply)
 
 	local prev = IsValid(ply) and ply.mtfhd_buffsPrev or nil
 
-	org.legstrength = prev and prev.legstrength or nil       -- 本体读取处是 org.legstrength or 1
-	org.recoilmul   = prev and prev.recoilmul or nil         -- 本体读取处是 org.recoilmul or 1
-	org.bleedingmul = (prev and prev.bleedingmul) or 1       -- ★ 必须还原成数值：sv_blood.lua 直接乘它
+	org.legstrength = prev and prev.legstrength or nil       -- the core reads org.legstrength or 1
+	org.recoilmul   = prev and prev.recoilmul or nil         -- the core reads org.recoilmul or 1
+	org.bleedingmul = (prev and prev.bleedingmul) or 1       -- ★ must restore a number: sv_blood.lua multiplies by it directly
 	if org.stamina then org.stamina.regen = (prev and prev.staminaRegen) or 1 end
 
 	if IsValid(ply) then
@@ -252,13 +252,13 @@ function MTFHD.ClearBuffs(ply)
 		ply.mtfhd_buffsPrev = nil
 	end
 
-	-- ★ 还原也要推一次，否则离开职业后客户端还残留 0.8 的后座
+	-- ★ The restore must be synced too, otherwise the client keeps the 0.8 recoil after leaving the class
 	SyncBuffs(org)
 end
 
 --=====================================================================
--- 装备：护甲 / 头盔 / 面罩 / 耳机（不存在的自动跳过）
---   该槽已穿着同一件就跳过：hg.AddArmor 会先 DropArmor 掉出一个实体，重生时不能重复调用
+-- Equipment: armor / helmet / mask / headset (non-existent ones are skipped automatically)
+--   Skip when that slot already wears the same item: hg.AddArmor drops the old one as an entity first, so don't call it twice on respawn
 --=====================================================================
 function MTFHD.GiveGear(ply)
 	if not (hg and hg.AddArmor and hg.GetArmorPlacement) then return end
@@ -271,15 +271,15 @@ function MTFHD.GiveGear(ply)
 	for _, name in pairs(cfg.ARMOR) do
 		local placement = name and hg.GetArmorPlacement(name)
 		if placement and ply.armors[placement] ~= name then
-			hg.AddArmor(ply, name) -- 内部已 SyncArmor
+			hg.AddArmor(ply, name) -- SyncArmor is already done internally
 		end
 	end
 end
 
 --=====================================================================
--- 出生装备：枪 / 近战 / 对讲机 / 医疗（不存在的 class 自动跳过）
+-- Spawn loadout: guns / melee / radio / medical (non-existent classes are skipped automatically)
 --=====================================================================
--- 缺插件的 class 静默跳过（跨包清单统一用 weapons.GetStored 判注册）
+-- Silently skip classes whose addon is missing (cross-package lists use weapons.GetStored to check registration)
 local function GiveIfExists(ply, class)
 	if weapons.GetStored(class) then ply:Give(class) end
 end
@@ -288,48 +288,48 @@ function MTFHD.GiveLoadout(ply)
 	local cfg = MTFHD.SoldierCfg(ply)
 	if not cfg then return end
 
-	-- 枪械：GiveSwep = 本体自带，自动填满弹匣 + 发备弹
-	--   PRIMARY / SECONDARY 都可以为 nil（例如指挥官只配一把沙漠之鹰）
+	-- Firearms: GiveSwep = built into the core, auto-fills the mag + gives reserve ammo
+	--   PRIMARY / SECONDARY may both be nil (e.g. the commander is only issued one Desert Eagle)
 	if cfg.PRIMARY and weapons.GetStored(cfg.PRIMARY) then ply:GiveSwep(cfg.PRIMARY, cfg.AMMO_MUL) end
 	if cfg.SECONDARY and weapons.GetStored(cfg.SECONDARY) then ply:GiveSwep(cfg.SECONDARY, cfg.AMMO_MUL) end
 
-	-- 其余：投掷物 / 近战 / 医疗（缺哪个插件就跳过哪个）
+	-- The rest: throwables / melee / medical (skip whichever addon is missing)
 	for _, class in ipairs(cfg.LOADOUT or {}) do GiveIfExists(ply, class) end
 end
 
 --=====================================================================
--- 职业注册：每个兵种各注册一个（player.classList 的键 = 表的键名）
+-- Class registration: one registration per soldier class (the key in player.classList = the table key)
 --=====================================================================
 for classKey, cfg in pairs(MTFHD.SOLDIERS) do
-	-- ★ Lua 5.1 的循环变量在闭包里是同一个变量，必须先拷成每次迭代的新 local
+	-- ★ In Lua 5.1 the loop variable is a single variable shared by closures, so copy it into a new local per iteration first
 	local key, config = classKey, cfg
 	local CLASS = player.RegClass(key)
 
-	CLASS.CanEmitRNDSound     = false -- 不混入普通人的随机闲聊音
-	CLASS.CanUseDefaultPhrase = true  -- 保留挨打 / 换弹等默认语音（不设 = 全禁）
+	CLASS.CanEmitRNDSound     = false -- don't mix in the random chatter of ordinary people
+	CLASS.CanUseDefaultPhrase = true  -- keep default voice lines for hurt / reload (unset = all disabled)
 
 	function CLASS.On(self, data)
 		if CLIENT then return end
 
 		MTFHD.ApplyAppearance(self)
-		MTFHD.ZCSetName(self) -- 外观流程会写 PlayerName，这里基于最终结果加前缀并刷名字颜色
+		MTFHD.ZCSetName(self) -- the appearance pass writes PlayerName, so add the prefix on the final result and refresh the name color here
 
-		-- 甲板模板：模型刚换上，补建一次（幂等；只对本职业模型插，别的模型不动）
+		-- Armor plate template: the model was just swapped in, build it once (idempotent; only inserts on this class's model, other models untouched)
 		if MTFHD.EnsureArmorLayers then MTFHD.EnsureArmorLayers(self) end
 
-		-- 体质：延迟一帧等 organism 就绪（On 可能早于本次出生初始化）
+		-- Physique: defer one frame until organism is ready (On may fire before this spawn's initialization)
 		timer.Simple(0, function()
 			if not IsValid(self) or self.PlayerClassName ~= key then return end
 			MTFHD.ApplyBuffs(self)
 		end)
 
-		-- 出生装备由本体入口派发（与 rebel / refuge 一致）
+		-- The spawn loadout is dispatched by the core entry point (consistent with rebel / refuge)
 		if not (type(data) == "table" and data.bNoEquipment) then
 			self:PlayerClassEvent("GiveEquipment", self.subClass)
 		end
 		self.subClass = nil
 
-		-- 近战攻速：WeaponEquip 钩子只覆盖"刚装上的"，这里把手里的武器再扫一遍
+		-- Melee attack speed: the WeaponEquip hook only covers "just equipped" weapons, so scan the ones in hand again here
 		if MTFHD.ScaleMelee then
 			local mul = (config.PHY and config.PHY.MELEE_SPEED) or 1
 			for _, wep in ipairs(self:GetWeapons()) do
@@ -343,25 +343,25 @@ for classKey, cfg in pairs(MTFHD.SOLDIERS) do
 	function CLASS.Off(self)
 		if CLIENT then return end
 
-		MTFHD.ZCRestoreName(self) -- 离开职业 → 去掉 ZC 名字前缀并还原颜色
+		MTFHD.ZCRestoreName(self) -- leaving the class -> remove the ZC name prefix and restore the color
 		self.mtfhd_role_name = nil
-		if MTFHD.RemoveGear then MTFHD.RemoveGear(self) end -- 换职业卸下夜视仪；死亡时不移除
+		if MTFHD.RemoveGear then MTFHD.RemoveGear(self) end -- remove the NVG on class change; not removed on death
 
-		-- 体质还原：延迟一帧，避免和紧接着新职业的 On 抢同一帧
+		-- Physique restore: defer one frame so it doesn't race the new class's On in the same frame
 		timer.Simple(0, function()
 			if not IsValid(self) then return end
 			MTFHD.ClearBuffs(self)
 		end)
 
-		-- 近战攻速还原：手里的武器计时回到本体默认，避免换职业后还带着加速
+		-- Melee speed restore: weapon timings in hand go back to the core defaults, so the speed bonus doesn't follow a class change
 		if MTFHD.ScaleMelee then
 			for _, wep in ipairs(self:GetWeapons()) do
 				if IsValid(wep) and wep.mtfhdMeleeMul then MTFHD.ScaleMelee(wep, 1) end
 			end
 		end
 
-		-- 卸护甲：延迟一帧再看，确保是"真的换走了"才卸（同职业重设不卸）
-		-- ★ 必须把 key 传进去：延迟到下一帧时 PlayerClassName 可能已经是新职业了
+		-- Armor removal: check a frame later, remove only if the class "really changed" (re-setting the same class removes nothing)
+		-- ★ key must be passed in: by the next frame PlayerClassName may already be the new class
 		timer.Simple(0, function()
 			if not IsValid(self) or self.PlayerClassName ~= key then
 				if IsValid(self) and MTFHD.RemoveArmor then MTFHD.RemoveArmor(self, key) end
@@ -372,18 +372,18 @@ for classKey, cfg in pairs(MTFHD.SOLDIERS) do
 	function CLASS.GiveEquipment(self)
 		MTFHD.GiveLoadout(self)
 		MTFHD.GiveGear(self)
-		if MTFHD.EnsureGear then MTFHD.EnsureGear(self) end -- 夜视仪（ent_new_nvg_base）
+		if MTFHD.EnsureGear then MTFHD.EnsureGear(self) end -- night vision (ent_new_nvg_base)
 	end
 end
 
--- ZC 文字内心独白：本体 Combine / Gordon 用 HG_CanThoughts 返回 false 关掉。
---   这里只对本包兵种返回 false，其他职业仍走本体提示。
+-- ZC text inner monologue: the core Combine / Gordon disable it by returning false from HG_CanThoughts.
+--   Here only this package's classes return false; other classes still get the core prompts.
 hook.Add("HG_CanThoughts", "MTFHD_NoThoughts", function(ply)
 	if IsValid(ply) and MTFHD.IsActive(ply) then return false end
 end)
 
 --=====================================================================
--- 移速：按玩家所属兵种取倍率（所有兵种都是 1.0 时不注册钩子，零开销）
+-- Movement speed: take the multiplier from the player's class (no hook is registered when every class is 1.0, zero cost)
 --=====================================================================
 local anySpeed = false
 for _, cfg in pairs(MTFHD.SOLDIERS) do
@@ -391,9 +391,9 @@ for _, cfg in pairs(MTFHD.SOLDIERS) do
 end
 
 if anySpeed then
-	-- ★ 性能：移动钩子每秒会被调用几十次/人。皮肤校验在这里做 0.25 秒节流，
-	--   平时只读一个布尔值；GetModel 比较每人每秒最多 4 次。
-	--   受击 / 护甲等低频路径仍然用 MTFHD.IsActive 实时判定（切换皮肤立刻不挡弹）。
+	-- ★ Performance: the movement hook is called dozens of times per second per player. The skin check is throttled to 0.25 s here,
+	--   normally only a boolean read; the GetModel comparison happens at most 4 times per player per second.
+	--   Low-frequency paths like damage / armor still use MTFHD.IsActive in real time (switching the skin stops blocking bullets immediately).
 	local SKIN_CHECK_INTERVAL = 0.25
 
 	hook.Add("HG_MovementCalc_2", "MTFHD_Speed", function(mul, ply)
@@ -405,7 +405,7 @@ if anySpeed then
 			if MTFHD.CheckSkin then MTFHD.CheckSkin(ply) end
 		end
 
-		-- 缓存判定：false = 已确认换了皮肤（CheckSkin 负责清理与提示）
+		-- Cached check: false = skin change confirmed (CheckSkin handles cleanup and the notice)
 		if ply.mtfhd_skinOK == false then return end
 
 		local cfg = MTFHD.SoldierCfg(ply)
@@ -417,11 +417,11 @@ if anySpeed then
 end
 
 --=====================================================================
--- 近战攻击速度 ×1.15（仅本职业）
---   本体 weapon_melee 没有 per-player 攻速字段（org.meleespeed 是死字段；
---   E11 的 MELEESPEED 实际是 ply.MeleeDamageMul 伤害乘区，见 sh_mtfe11.lua:18）。
---   所以按【武器实例】缩放计时字段，换职业 / 被别人捡走时还原，不污染别人。
---   ★ 只动计时：AttackTimeLength（判定窗口）保持原样，避免变相削弱命中。
+-- Melee attack speed x1.15 (this class only)
+--   The core weapon_melee has no per-player attack speed field (org.meleespeed is a dead field;
+--   E11's MELEESPEED is actually the ply.MeleeDamageMul damage multiplier, see sh_mtfe11.lua:18).
+--   So scale the timing fields per weapon instance, and restore them on class change / when someone else picks the weapon up, so others aren't affected.
+--   ★ Timings only: AttackTimeLength (the hit window) is left as is, so hits aren't indirectly weakened.
 --=====================================================================
 if SERVER then
 	local MELEE_FIELDS = { "AttackTime", "Attack2Time", "WaitTime1", "WaitTime2", "AnimTime1" }
@@ -449,22 +449,22 @@ if SERVER then
 		if mul ~= 1 then
 			MTFHD.ScaleMelee(wep, mul)
 		elseif wep.mtfhdMeleeMul then
-			MTFHD.ScaleMelee(wep, 1) -- 被别的职业捡到 → 还原
+			MTFHD.ScaleMelee(wep, 1) -- picked up by another class -> restore
 		end
 	end)
 end
 
 --=====================================================================
--- 体质补挂 / 痛苦入账（纯服务端）
+-- Physique re-apply / pain bookkeeping (server only)
 --=====================================================================
 if SERVER then
-	-- 出生时 hg.organism.Clear 会把体质字段全部复位，这里在"清空之后"再挂一次
+	-- On spawn hg.organism.Clear resets every physique field, so re-apply here "after the clear"
 	hook.Add("Player Spawn", "MTFHD_Buffs", function(ply)
 		local cfg = MTFHD.SoldierCfg(ply)
 		if not cfg then return end
 
-		-- 延迟一帧：等本体 homigrad-organism 的 Org Clear 和 homigrad-inventory
-		-- 把 stamina / armors 清完，再补体质与装备，避免加载顺序导致被覆盖
+		-- Defer one frame: wait for the core homigrad-organism Org Clear and homigrad-inventory
+		-- to finish clearing stamina / armors, then re-apply physique and equipment, so load order can't overwrite them
 		timer.Simple(0, function()
 			if not IsValid(ply) or not MTFHD.SoldierCfg(ply) then return end
 			MTFHD.ApplyBuffs(ply)
@@ -473,17 +473,17 @@ if SERVER then
 		end)
 	end)
 
-	-- 本体 "Org Clear"（sv_organism.lua:5-59）会把 100+ 字段硬写回默认值。
-	-- 我们的钩子注册晚于本体 "Main"，在这里紧接着重挂一次：
-	--   · 不再依赖 Player Spawn 的 timer 去"猜"时序
-	--   · 比自己开 timer 轮询干净（本体自己的模块也挂在这里）
+	-- The core "Org Clear" (sv_organism.lua:5-59) hard-writes 100+ fields back to their defaults.
+	-- Our hook registers later than the core "Main", so re-apply right here:
+	--   · no longer relies on the Player Spawn timer to "guess" the ordering
+	--   · cleaner than polling with our own timer (the core's own modules hook here as well)
 	hook.Add("Org Clear", "MTFHD_BuffsOnClear", function(org)
 		local owner = org and org.owner
 		if not IsValid(owner) or not MTFHD.IsActive(owner) then return end
 		MTFHD.ApplyBuffs(owner)
 	end)
 
-	-- ZB 阵营切换：换出 NU7 时还原名字/颜色；换回 NU7 时重新套上
+	-- ZB faction switch: restore the name/color when moving out of NU7; re-apply when moving back
 	hook.Add("ZB_GettingRole", "MTFHD_RoleChange", function(ply, name)
 		local cfg = MTFHD.SoldierCfg(ply)
 		if not cfg then return end
@@ -496,8 +496,8 @@ if SERVER then
 		end
 	end)
 
-	-- 装备限制：face 槽只允许防毒面具（mask2），其它面罩 / 护目镜 / 面槽夜视仪一律拒绝
-	--   ★ 只判本包兵种（SoldierCfg 为 nil 的其他玩家直接放行，零影响）
+	-- Equipment restriction: the face slot only allows the gas mask (mask2); other masks / goggles / face-slot NVG are all rejected
+	--   ★ Only checked for this package's classes (other players whose SoldierCfg is nil pass straight through, zero impact)
 	hook.Add("CanEquipArmor", "MTFHD_ArmorRestrict", function(ply, equipment)
 		local cfg = MTFHD.IsActive(ply)
 		if not cfg then return end
@@ -508,10 +508,10 @@ if SERVER then
 		if placement == "face" and not MTFHD.IsFaceAllowed(cfg, name) then return false end
 	end)
 
-	-- 新装备系统（ent_new_armor_* / ent_new_nvg_base）走 ENT:Wear，
-	--   不经过 hg.AddArmor / CanEquipArmor → 上面那条 face 限制管不到它。
-	--   这里包一层本体装备基类的 Wear：本包兵种只允许防毒面具
-	--   （classic mask2 由 GiveGear 自动穿上），任何占用 FACE 槽的新装备一律拒绝穿戴。
+	-- The new equipment system (ent_new_armor_* / ent_new_nvg_base) goes through ENT:Wear
+	--   and not hg.AddArmor / CanEquipArmor -> the face restriction above can't catch it.
+	--   So wrap the core equipment base class's Wear here: this package's classes only allow the gas mask
+	--   (classic mask2 is equipped automatically by GiveGear), and any new equipment occupying the FACE slot is refused.
 	local function RestrictNewFaceWear()
 		if MTFHD.EquipWearWrapped then return end
 
@@ -529,7 +529,7 @@ if SERVER then
 				if cfg then
 					local slots = self.SlotOccupation
 					if istable(slots) and slots[FACE_SLOT] then
-						-- 白名单：指挥官允许 Balistic Mask 等，其余占用 FACE 的新装备拒绝
+						-- Whitelist: the commander may use Balistic Mask etc.; other new equipment occupying FACE is rejected
 						local cls = self.GetClass and self:GetClass() or ""
 						if not MTFHD.IsFaceAllowed(cfg, cls) then return end
 					end
@@ -540,11 +540,11 @@ if SERVER then
 		end
 	end
 	RestrictNewFaceWear()
-	timer.Simple(0, RestrictNewFaceWear) -- 兜底：本体装备类晚于本文件注册时也能包上
+	timer.Simple(0, RestrictNewFaceWear) -- fallback: still wraps if the core equipment class registers later than this file
 
-	-- face 槽兜底：有些路径（别的插件直接写 ply.armors、旧存档、掉落物替换等）
-	--   会绕过 hg.AddArmor / CanEquipArmor，这里把戴错的 face 件摘掉。
-	--   ★ 只处理本包兵种本人；不调 hg.DropArmor（那会掉出实体），直接清表 + SyncArmor。
+	-- face slot fallback: some paths (other addons writing ply.armors directly, old saves, dropped-item replacement, etc.)
+	--   bypass hg.AddArmor / CanEquipArmor, so strip the wrong face item here.
+	--   ★ Only handles players of this package's classes; doesn't call hg.DropArmor (which would drop an entity), clears the table + SyncArmor directly.
 	local function EnforceFaceArmor(ply)
 		if not IsValid(ply) then return end
 
@@ -564,10 +564,10 @@ if SERVER then
 	MTFHD.EnforceFaceArmor = EnforceFaceArmor
 
 	--=================================================================
-	-- 皮肤检查：当前模型必须是本包引用的 Nu-7 模型，否则整套机制不运行
-	--   换皮肤 → 清体质 / 卸护甲 / 卸夜视仪 / 还原名字，并打印英文控制台提示
-	--   换回 Nu-7 → 自动恢复（体质 / 护甲 / 夜视仪 / 名字）
-	--   只在状态切换时打印，出生初始化不刷屏
+	-- Skin check: the current model must be the Nu-7 model referenced by this package, otherwise the whole set of mechanics stops
+	--   Skin changed -> clear physique / remove armor / remove NVG / restore the name, and print an English console notice
+	--   Back to Nu-7 -> auto-restore (physique / armor / NVG / name)
+	--   Prints only on a state change, so spawn initialization doesn't spam
 	--=================================================================
 	function MTFHD.CheckSkin(ply)
 		if not IsValid(ply) then return end
@@ -580,7 +580,7 @@ if SERVER then
 
 		local ok = ply:GetModel() == cfg.MODEL
 
-		if ply.mtfhd_skinOK == nil then -- 首次记录，静默
+		if ply.mtfhd_skinOK == nil then -- first record, silent
 			ply.mtfhd_skinOK = ok
 			return
 		end
@@ -620,7 +620,7 @@ if SERVER then
 		end)
 	end)
 
-	-- 低频兜底扫描（5 秒一次）：face 兜底 + 皮肤检查；正常情况只是几次表读
+	-- Low-frequency fallback sweep (every 5 seconds): face fallback + skin check; normally just a few table reads
 	timer.Create("MTFHD_FaceRestrictSweep", 5, 0, function()
 		for _, p in ipairs(player.GetAll()) do
 			EnforceFaceArmor(p)
@@ -629,17 +629,17 @@ if SERVER then
 	end)
 
 	--=================================================================
-	-- 疼痛（照抄 E11 NTF · sh_mtfe11.lua:564-589）
-	--   疼痛：org.painadd 是本体 sv_input:812 累加的「待入账痛觉」缓冲，
-	--         sv_pain 每 tick 从它往 org.avgpain 搬 → 只削「本次新增量」，
-	--         不整体缩放（整体缩放会越打越不痛，且和快照时机无关）。
-	--   ★ 不能直接乘 org.pain：它由 sv_pain:104 每 tick 用 avgpain 重算，
-	--     乘完下一 tick 就被覆盖（等于没生效）。
-	--   恐惧：完全不改（ZC 原版行为；这里的封顶逻辑已删除）
+	-- Pain (copied from E11 NTF · sh_mtfe11.lua:564-589)
+	--   Pain: org.painadd is the "pending pain" buffer the core sv_input:812 accumulates;
+	--         sv_pain moves it into org.avgpain every tick -> so only reduce "the amount added this time",
+	--         not the whole thing (scaling the whole thing makes sustained fire hurt less and less, and depends on snapshot timing).
+	--   ★ Don't multiply org.pain directly: sv_pain:104 recalculates it from avgpain every tick,
+	--     so the multiply is overwritten on the next tick (i.e. it never takes effect).
+	--   Fear: not changed at all (original ZC behavior; the capping logic here has been removed)
 	--=================================================================
-	-- 活人或其假尸体（倒地）都算
-	-- ★ 性能：伤害事件是全服高频路径。原来是 "是玩家 ? 玩家 : hg.RagdollOwner(ent)"，
-	--   对 NPC / 世界 / 其他实体每次都要反查主人 → 现在只有布娃娃才反查。
+	-- A living player or their fake corpse (downed) both count
+	-- ★ Performance: damage events are a server-wide high-frequency path. It used to be "is it a player ? player : hg.RagdollOwner(ent)",
+	--   which looked up the owner every time for NPCs / the world / other entities -> now only ragdolls are looked up.
 	local function MTFHDOwner(ent)
 		if not IsValid(ent) then return end
 
@@ -653,7 +653,7 @@ if SERVER then
 		if IsValid(ply) and MTFHD.SOLDIERS[ply.PlayerClassName] then return ply end
 	end
 
-	-- 疼痛快照：本钩子跑在本体把本次伤害写进 org.painadd（sv_input:812）之前
+	-- Pain snapshot: this hook runs before the core writes this damage into org.painadd (sv_input:812)
 	hook.Add("PreHomigradDamage", "MTFHD_PainSnapshot", function(ply)
 		local owner = MTFHDOwner(ply)
 		local org = owner and owner.organism
@@ -665,7 +665,7 @@ if SERVER then
 		local org = owner and owner.organism
 		if not org then return end
 
-		-- 抗疼：只削本次新增的那一段，连续射击不会越打越不痛
+		-- Pain resistance: only reduce the newly added part, so sustained fire doesn't hurt less and less
 		local before = org.mtfhd_painBefore
 		if before then
 			local painadd = org.painadd or 0
@@ -681,10 +681,10 @@ if SERVER then
 end
 
 --=====================================================================
--- 脚步音：照抄 SWAT（sh_swat.lua:51-67）→ zcitysnd/player/footsteps_military/
---   HG_PlayerFootstep 是纯服务端钩子（sh_footsteps.lua:58）：
---   返回真值 = 本体不再走默认脚步。
---   ★ 路径解析按原始音缓存：string.Replace + SoundDuration 不必每一步重算
+-- Footsteps: copied from SWAT (sh_swat.lua:51-67) -> zcitysnd/player/footsteps_military/
+--   HG_PlayerFootstep is a server-only hook (sh_footsteps.lua:58):
+--   returning a truthy value = the core no longer uses the default footstep.
+--   ★ Path resolution is cached per original sound: string.Replace + SoundDuration don't need recomputing on every step
 --=====================================================================
 if SERVER then
 	local footstepCache = {}
@@ -698,7 +698,7 @@ if SERVER then
 		local snd = footstepCache[sound]
 		if snd == nil then
 			snd = "zcitysnd/" .. string.Replace(sound, "player/footsteps", "player/footsteps_military/")
-			if SoundDuration(snd) <= 0 then snd = sound end -- 缺文件就退回原音
+			if SoundDuration(snd) <= 0 then snd = sound end -- fall back to the original sound if the file is missing
 			footstepCache[sound] = snd
 		end
 
@@ -708,7 +708,7 @@ if SERVER then
 end
 
 --=====================================================================
--- 客户端：本地缺模型时提示一次（订阅链接；只在缺的时候才说话）
+-- Client: warn once when the model is missing locally (subscription link; only speaks up when it's missing)
 --=====================================================================
 if CLIENT then
 	hook.Add("InitPostEntity", "MTFHD_ModelWarn", function()
@@ -719,8 +719,8 @@ if CLIENT then
 		chat.AddText(Color(255, 160, 160), "[MTFHD] 缺少 Nu-7 模型，请订阅：https://steamcommunity.com/sharedfiles/filedetails/?id=" .. ((cfg and cfg.MODEL_WSID) or ""))
 	end)
 
-	-- 验证用：客户端控制台 mtfhd_recoil → 打印本地 organism 的后座倍率
-	--   切成本职业后应为 0.8；如果还是 1，说明同步没到位
+	-- For verification: client console mtfhd_recoil -> prints the local organism's recoil multiplier
+	--   after switching to this class it should be 0.8; if it's still 1, the sync didn't land
 	if not MTFHD._cmdRecoil then
 		MTFHD._cmdRecoil = true
 		concommand.Add("mtfhd_recoil", function()
@@ -731,8 +731,8 @@ if CLIENT then
 		end)
 	end
 
-	-- 钩锁兼容层（照抄 E11）：本体 weapon_grapplinghook 用 `if self.DatWorldModel then`
-	-- 判不住 NULL 实体，失效后每帧 DrawModel 报错；只包一层，无常驻 Think
+	-- Grappling hook compatibility layer (copied from E11): the core weapon_grapplinghook uses `if self.DatWorldModel then`,
+	-- which can't detect a NULL entity, so DrawModel errors every frame once it breaks; this only wraps it, with no permanent Think
 	do
 		local tries = 0
 		local function PatchGrapple()
@@ -766,8 +766,8 @@ if CLIENT then
 end
 
 --=====================================================================
--- 测试指令：控制台 mtfhd_class [玩家名/SteamID] [兵种键，默认 Soldier]
---   例：mtfhd_class "张三" MTFNU7MachineGunner
+-- Test command: console mtfhd_class [player name/SteamID] [class key, default Soldier]
+--   e.g. mtfhd_class "John" MTFNU7MachineGunner
 --=====================================================================
 if SERVER then
 	if not MTFHD._cmdClass then

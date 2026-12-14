@@ -1,17 +1,17 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
--- 本文件是 MTF Nu-7 Hammer Down 的一部分；许可证见仓库根目录 LICENSE。
+-- This file is part of MTF Nu-7 Hammer Down; see the LICENSE file in the repository root.
 
 --[[=====================================================================
-	兵种：Commander（指挥官）
+	Class: Commander
 
-	本文件 = 该兵种的"全部数值"，不依赖任何共享配置：
-	  · 职业名 / 显示名 / 聊天前缀 / 名字颜色
-	  · 模型 + bodygroup + 模型来源工坊
-	  · 体质（移速 / 出血 / 腿力 / 耐力 / 抗疼 / 后座 / 近战攻速）
-	  · 出生武器（沙漠之鹰 + 近战 + 全套医疗；不带副武器/投掷物）
-	  · 护甲：件 ID + 各部位防护值 + 钝伤吸收 + 完整甲板布局
-	    头部【无甲】，躯干 16（胸 / 上腹 / 下腹 / 骨盆前+后 / 大臂 / 颈）
-	复制本文件改数值 = 新兵种。
+	This file = the complete stats for this class; it depends on no shared config:
+	    - class key / display name / chat prefix / name color
+	    - model + bodygroups + source workshop id
+	    - physique (speed / bleeding / leg strength / stamina / pain resistance / recoil / melee speed)
+	    - spawn weapons (Desert Eagle + melee + full medical set; no secondary / throwables)
+	    - armor: item ids + per-zone protection + blunt absorption + complete plate layout
+	        head has NO armor, torso 13.9 (chest / upper abdomen / lower abdomen / pelvis front+back / upper arms / neck)
+	Copy this file and change the numbers = a new class.
 ====================================================================]]
 
 MTFHD = MTFHD or {}
@@ -22,45 +22,45 @@ local YELLOW = Color(250, 255, 0)
 local GOLD   = Color(255, 242, 0)
 
 --=====================================================================
--- 1) 职业 / 外观 / 武器 / 体质
+-- 1) Class / appearance / weapons / physique
 --=====================================================================
 MTFHD.SOLDIERS["MTFNU7Commander"] = {
 	display = "MTF NU7 HD Commander",
 	prefix  = "MTF NU7 HD Commander ",
 	color   = Color(64, 64, 64),
 
-	-- Nu-7 Officer 模型（同一工坊包 3671539653）
+	-- Nu-7 Officer model (same workshop pack 3671539653)
 	MODEL = "models/player/cheddar/mtf/nu7/nu7_officer.mdl",
 	MODEL_WSID = "3671539653",
-	BODYGROUPS = { -- 按 nu7_officer.mdl 的实际 bodypart 名（面板数值 - 1）
-		headwear     = 0, -- 面板 1/5
-		headset      = 0, -- 面板 1/2
-		facewear     = 2, -- 面板 3/4
-		Gear         = 0, -- 面板 1/2
-		misc_gear    = 1, -- 面板 2/3
-		shoulders    = 0, -- 面板 1/2
-		holsters_right = 0, -- 面板 1/4
-		holsters_left  = 0, -- 面板 1/3
+	BODYGROUPS = { -- bodypart names from the actual nu7_officer.mdl (panel value - 1)
+		headwear     = 0, -- panel 1/5
+		headset      = 0, -- panel 1/2
+		facewear     = 2, -- panel 3/4
+		Gear         = 0, -- panel 1/2
+		misc_gear    = 1, -- panel 2/3
+		shoulders    = 0, -- panel 1/2
+		holsters_right = 0, -- panel 1/4
+		holsters_left  = 0, -- panel 1/3
 	},
 
-	-- 体质（本体默认值全是 1）
+	-- Physique (vanilla defaults are all 1)
 	PHY = {
-		SPEED_MUL     = 1.1,  -- 移速 +10%
-		BLEEDINGMUL   = 0.85, -- 出血速率 −15%
-		LEGSTRENGTH   = 1.24, -- 腿部力量 +24%
-		STAMINA_REGEN = 1.08, -- 耐力回复 +8%
-		PAINMUL       = 0.85, -- 抗疼：本次新增痛觉 ×0.85
-		RECOILMUL     = 0.80, -- 后座 −20%
-		MELEE_SPEED   = 1.22, -- 近战攻速 ×1.22
+		SPEED_MUL     = 1.1,  -- speed +10%
+		BLEEDINGMUL   = 0.85, -- bleeding rate -15%
+		LEGSTRENGTH   = 1.24, -- leg strength +24%
+		STAMINA_REGEN = 1.08, -- stamina regen +8%
+		PAINMUL       = 0.85, -- pain resistance: new pain x0.85
+		RECOILMUL     = 0.80, -- recoil -20%
+		MELEE_SPEED   = 1.22, -- melee attack speed x1.22
 	},
 
-	-- 枪械：只有一把沙漠之鹰（本体），没有副武器
+	-- Firearms: only a Desert Eagle (vanilla), no secondary weapon
 	PRIMARY   = "weapon_deagle",
 	SECONDARY = nil,
 	AMMO_MUL  = 3,
 
 	LOADOUT = {
-		-- 投掷物 / 爆炸物
+		-- Throwables / explosives
 		"weapon_hg_f1_tpik",           -- F1
 		"weapon_hg_flashbang_tpik",    -- Flashbang
 		"weapon_hg_rgd_tpik",          -- RGD-5
@@ -69,11 +69,11 @@ MTFHD.SOLDIERS["MTFNU7Commander"] = {
 		"weapon_traitor_ied",          -- Improvised Explosive Device
 		"weapon_breachcharge",         -- Breach Charge
 		"weapon_hg_smokenade_tpik",    -- Saltpeter Smoke Bomb
-		-- 近战（本体，照旧）
+		-- Melee (vanilla, unchanged)
 		"weapon_ram",                  -- Battering Ram
-		-- 工具（本体）
-		"weapon_grapplinghook",        -- Grappling Hook（钩锁渲染补丁在 sh_mtfhd.lua 里，全局生效）
-		-- 医疗（本体）
+		-- Tools (vanilla)
+		"weapon_grapplinghook",        -- Grappling Hook (its render patch lives in sh_mtfhd.lua and is global)
+		-- Medical (vanilla)
 		"weapon_bandage_sh",           -- Bandage
 		"weapon_betablock",            -- Beta-Blocker
 		"weapon_bigbandage_sh",        -- Big bandage
@@ -90,36 +90,36 @@ MTFHD.SOLDIERS["MTFNU7Commander"] = {
 		"weapon_tourniquet",           -- Tourniquet
 	},
 
-	-- 护甲件 ID：头部无甲（head = nil），所以只穿躯干件
+	-- Armor item ids: no head armor (head = nil), so only the torso item is worn
 	ARMOR = {
 		torso = "mtfhd_armor_commander",
-		face  = "mask2",        -- 防毒面具（默认发这一件）
-		ears  = "headphones1",  -- 耳机
+		face  = "mask2",        -- gas mask (this one is equipped by default)
+		ears  = "headphones1",  -- headset
 
-		-- face 槽白名单（在 face 之外额外允许的装备；其它面槽装备一律拒绝）
-		--   "mask1"               = 经典护甲里的防弹面罩
-		--   "ent_new_armor_mask1" = 新版装备实体 Balistic Mask（占 HEAD/FACE/EYES）
+		-- face slot whitelist (extra items allowed on top of face; every other face-slot item is rejected)
+		--     "mask1"               = classic-armor ballistic mask
+		--     "ent_new_armor_mask1" = new equipment entity Balistic Mask (occupies HEAD/FACE/EYES)
 		faceExtra = { "mask1", "ent_new_armor_mask1" },
 	},
 }
 
 --=====================================================================
--- 2) 护甲部位与数值
---    头部【不设甲板】→ 打头没有任何护甲判定，全是肉体伤害
---    躯干 16：颈 / 胸 / 上腹 / 下腹 / 大臂 / 骨盆前+后
---    结构：{ 护甲ID, 强度, 骨骼内偏移, 骨骼内角度, 半尺寸, 调试色,
---            true, 该板防护值, 去重标签 }
+-- 2) Armor zones and values
+--    Head has NO plates -> headshots never hit an armor check, pure body damage
+--    Torso 13.9: neck / chest / upper abdomen / lower abdomen / upper arms / pelvis front+back
+--    Entry: { armorId, strength, offset in bone space, angle in bone space, half size, debug color,
+--                     true, protection of this plate, dedupe tag }
 --=====================================================================
 MTFHD.ARMOR_DEFS["MTFNU7Commander"] = {
 	torsoId = "mtfhd_armor_commander",
-	headId  = nil, -- ★ 头部无甲
+	headId  = nil, -- no head armor
 
-	rating     = 13.9, -- 躯干 / 颈 / 腹部 / 大臂 / 骨盆（与士兵一致）
-	headRating = 0,    -- 头部无防护
-	blunt      = 0.70, -- 钝伤吸收 30%（伤害保留 70%，与士兵一致）
-	impact     = 0.70, -- 冲击力保留 70%（与钝伤同值）
+	rating     = 13.9, -- torso / neck / abdomen / upper arms / pelvis (same as Soldier)
+	headRating = 0,    -- head has no protection
+	blunt      = 0.70, -- blunt absorption 30% (70% damage kept, same as Soldier)
+	impact     = 0.70, -- impact force kept 70% (same as blunt)
 
-	-- 对齐本体新护甲（ent_new_armor_* 默认值）：未击穿 60% / 击穿 80%
+	-- Aligned with vanilla new armor (ent_new_armor_* defaults): 60% when blocked / 80% when penetrated
 	protectedMul  = 0.60,
 	penetratedMul = 0.80,
 
@@ -127,7 +127,7 @@ MTFHD.ARMOR_DEFS["MTFNU7Commander"] = {
 	ears = "headphones1",
 
 	layers = {
-		-- 头：不设层（headId = nil，这里也不写 Head1）
+		-- Head: no plates (headId = nil, no Head1 entry here)
 		["ValveBiped.Bip01_Neck1"] = {
 			{ "mtfhd_armor_commander", 1, Vector(0, 0, 0), Angle(0, 0, 0), Vector(4, 4, 4), YELLOW, true, 13.9, "commander_neck" },
 		},
@@ -146,7 +146,7 @@ MTFHD.ARMOR_DEFS["MTFNU7Commander"] = {
 		["ValveBiped.Bip01_R_UpperArm"] = {
 			{ "mtfhd_armor_commander", 1, Vector(3, -1, 0), Angle(0, 0, 90), Vector(5, 4, 4), GOLD, true, 13.9, "commander_rarm" },
 		},
-		-- 骨盆：前板 + 后板
+		-- Pelvis: front plate + back plate
 		["ValveBiped.Bip01_Pelvis"] = {
 			{ "mtfhd_armor_commander", 1, Vector(0, 2, 4),    Angle(0, 0, 0), Vector(5.5, 4, 1), GOLD, true, 13.9, "commander_pelvis_front" },
 			{ "mtfhd_armor_commander", 1, Vector(0, 2, -5.5), Angle(0, 0, 0), Vector(5.5, 4, 1), GOLD, true, 13.9, "commander_pelvis_back" },

@@ -1,16 +1,16 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
--- 本文件是 MTF Nu-7 Hammer Down 的一部分；许可证见仓库根目录 LICENSE。
+-- This file is part of MTF Nu-7 Hammer Down; see the LICENSE file in the repository root.
 
 --[[=====================================================================
-	兵种：Soldier（士兵）
+	Class: Soldier
 
-	本文件 = 该兵种的"全部数值"，不依赖任何共享配置：
-	  · 职业名 / 显示名 / 聊天前缀 / 名字颜色
-	  · 模型 + bodygroup + 模型来源工坊
-	  · 体质（移速 / 出血 / 腿力 / 耐力 / 抗疼 / 后座 / 近战攻速）
-	  · 出生武器（主 / 副 / 投掷物 / 近战 / 医疗 / 工具 / 通信，完整列表）
-	  · 护甲：件 ID + 各部位防护值 + 钝伤吸收 + 完整甲板布局
-	复制本文件改数值 = 新兵种。
+	This file = the complete stats for this class; it depends on no shared config:
+	    - class key / display name / chat prefix / name color
+	    - model + bodygroups + source workshop id
+	    - physique (speed / bleeding / leg strength / stamina / pain resistance / recoil / melee speed)
+	    - spawn weapons (primary / secondary / throwables / melee / medical / tools / comms, full list)
+	    - armor: item ids + per-zone protection + blunt absorption + complete plate layout
+	Copy this file and change the numbers = a new class.
 ====================================================================]]
 
 MTFHD = MTFHD or {}
@@ -21,14 +21,14 @@ local YELLOW = Color(250, 255, 0)
 local GOLD   = Color(255, 242, 0)
 
 --=====================================================================
--- 1) 职业 / 外观 / 武器 / 体质
+-- 1) Class / appearance / weapons / physique
 --=====================================================================
 MTFHD.SOLDIERS["MTFNU7Soldier"] = {
 	display = "MTF NU7 HD Soldier",
 	prefix  = "MTF NU7 HD Soldier ",
 	color   = Color(64, 64, 64),
 
-	-- 外部引用「Nu-7 Autorifleman」（Workshop 3671539653），本包不含模型/材质
+	-- External reference to the Nu-7 Autorifleman model (Workshop 3671539653); no models/materials are bundled.
 	MODEL = "models/player/cheddar/mtf/nu7/nu7_autorifleman.mdl",
 	MODEL_WSID = "3671539653",
 	BODYGROUPS = {
@@ -46,23 +46,23 @@ MTFHD.SOLDIERS["MTFNU7Soldier"] = {
 		holsters_left  = 1,
 	},
 
-	-- 体质（本体默认值全是 1）
+	-- Physique (vanilla defaults are all 1)
 	PHY = {
-		SPEED_MUL     = 1.08, -- 移速 +8%
-		BLEEDINGMUL   = 0.84, -- 出血速率 −16%
-		LEGSTRENGTH   = 1.25, -- 腿部力量 +25%
-		STAMINA_REGEN = 1.05, -- 耐力回复 +5%
-		PAINMUL       = 0.88, -- 抗疼：本次新增痛觉 ×0.88
-		RECOILMUL     = 0.80, -- 后座 −20%
-		MELEE_SPEED   = 1.15, -- 近战攻速 ×1.15
+		SPEED_MUL     = 1.08, -- speed +8%
+		BLEEDINGMUL   = 0.84, -- bleeding rate -16%
+		LEGSTRENGTH   = 1.25, -- leg strength +25%
+		STAMINA_REGEN = 1.05, -- stamina regen +5%
+		PAINMUL       = 0.88, -- pain resistance: new pain x0.88
+		RECOILMUL     = 0.80, -- recoil -20%
+		MELEE_SPEED   = 1.15, -- melee attack speed x1.15
 	},
 
-	PRIMARY   = "weapon_m4a1",      -- M4A1（本体）
-	SECONDARY = "weapon_glock26",   -- Glock 26（ZCity 本体；和机枪手同款）
+	PRIMARY   = "weapon_m4a1",      -- M4A1 (vanilla)
+	SECONDARY = "weapon_glock26",   -- Glock 26 (ZCity vanilla, same as the machine gunner)
 	AMMO_MUL  = 3,
 
 	LOADOUT = {
-		-- 投掷物 / 爆炸物（本体）
+		-- Throwables / explosives (vanilla)
 		"weapon_hg_f1_tpik",           -- F1
 		"weapon_hg_flashbang_tpik",    -- Flashbang
 		"weapon_hg_grenade_tpik",      -- M67
@@ -70,9 +70,9 @@ MTFHD.SOLDIERS["MTFNU7Soldier"] = {
 		"weapon_hg_smokenade_tpik",    -- Saltpeter Smoke Bomb
 		"weapon_hg_type59_tpik",       -- Type-59 Grenade
 		"weapon_breachcharge",         -- Breach Charge
-		-- 近战（本体）
+		-- Melee (vanilla)
 		"weapon_ram",                  -- Battering Ram
-		-- 医疗（本体）
+		-- Medical (vanilla)
 		"weapon_bandage_sh",           -- Bandage
 		"weapon_betablock",            -- Beta-Blocker
 		"weapon_bigbandage_sh",        -- Big bandage
@@ -87,36 +87,36 @@ MTFHD.SOLDIERS["MTFNU7Soldier"] = {
 		"weapon_painkillers",          -- Painkillers
 		"weapon_thiamine",             -- Thiamine
 		"weapon_tourniquet",           -- Tourniquet
-		-- 工具 / 通信（本体）
+		-- Tools / comms (vanilla)
 		"weapon_grapplinghook",        -- Grappling Hook
 		"weapon_walkie_talkie",        -- Walkie-talkie
 	},
 
-	-- 护甲件 ID（部位与数值见下面第 2 段）
+	-- Armor item ids (zones and values are defined in section 2 below)
 	ARMOR = {
 		torso = "mtfhd_armor_soldier",
 		head  = "mtfhd_helmet_soldier",
-		face  = "mask2",        -- 防毒面具（本体原生毒气豁免只认 mask2）
-		ears  = "headphones1",  -- 耳机
+		face  = "mask2",        -- gas mask (vanilla gas immunity only checks mask2)
+		ears  = "headphones1",  -- headset
 	},
 }
 
 --=====================================================================
--- 2) 护甲部位与数值
---    布局：头（含面部）/ 颈 / 胸 / 上腹 / 下腹 / 大臂 / 骨盆前+后
---    结构：{ 护甲ID, 强度, 骨骼内偏移, 骨骼内角度, 半尺寸, 调试色,
---            true, 该板防护值, 去重标签 }
+-- 2) Armor zones and values
+--    Layout: head (incl. face) / neck / chest / upper abdomen / lower abdomen / upper arms / pelvis front+back
+--    Entry: { armorId, strength, offset in bone space, angle in bone space, half size, debug color,
+--                     true, protection of this plate, dedupe tag }
 --=====================================================================
 MTFHD.ARMOR_DEFS["MTFNU7Soldier"] = {
 	torsoId = "mtfhd_armor_soldier",
 	headId  = "mtfhd_helmet_soldier",
 
-	rating     = 13.9, -- 躯干 / 颈 / 腹部 / 大臂 / 骨盆
-	headRating = 10.5, -- 头部（含面部，单一盒子）
-	blunt      = 0.70, -- 钝伤吸收 30%（伤害保留 70%）
-	impact     = 0.70, -- 冲击力保留 70%（与钝伤同值）
+	rating     = 13.9, -- torso / neck / abdomen / upper arms / pelvis
+	headRating = 11,   -- head (incl. face, single box)
+	blunt      = 0.70, -- blunt absorption 30% (70% damage kept)
+	impact     = 0.70, -- impact force kept 70% (same as blunt)
 
-	-- 对齐本体新护甲（ent_new_armor_* 默认值）：未击穿 60% / 击穿 80%
+	-- Aligned with vanilla new armor (ent_new_armor_* defaults): 60% when blocked / 80% when penetrated
 	protectedMul  = 0.60,
 	penetratedMul = 0.80,
 
@@ -125,7 +125,7 @@ MTFHD.ARMOR_DEFS["MTFNU7Soldier"] = {
 
 	layers = {
 		["ValveBiped.Bip01_Head1"] = {
-			{ "mtfhd_helmet_soldier", 1, Vector(3, -1.5, 0), Angle(0, 0, 0), Vector(7, 7, 5), YELLOW, true, 10.5, "soldier_head" },
+			{ "mtfhd_helmet_soldier", 1, Vector(3, -1.5, 0), Angle(0, 0, 0), Vector(7, 7, 5), YELLOW, true, 11, "soldier_head" },
 		},
 		["ValveBiped.Bip01_Neck1"] = {
 			{ "mtfhd_helmet_soldier", 1, Vector(0, 0, 0), Angle(0, 0, 0), Vector(4, 4, 4), YELLOW, true, 13.9, "soldier_neck" },
@@ -145,7 +145,7 @@ MTFHD.ARMOR_DEFS["MTFNU7Soldier"] = {
 		["ValveBiped.Bip01_R_UpperArm"] = {
 			{ "mtfhd_armor_soldier", 1, Vector(3, -1, 0), Angle(0, 0, 90), Vector(5, 4, 4), GOLD, true, 13.9, "soldier_rarm" },
 		},
-		-- 骨盆：前板 + 后板
+		-- Pelvis: front plate + back plate
 		["ValveBiped.Bip01_Pelvis"] = {
 			{ "mtfhd_armor_soldier", 1, Vector(0, 2, 4),    Angle(0, 0, 0), Vector(5.5, 4, 1), GOLD, true, 13.9, "soldier_pelvis_front" },
 			{ "mtfhd_armor_soldier", 1, Vector(0, 2, -5.5), Angle(0, 0, 0), Vector(5.5, 4, 1), GOLD, true, 13.9, "soldier_pelvis_back" },

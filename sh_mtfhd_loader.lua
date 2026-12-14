@@ -1,29 +1,29 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
--- 本文件是 MTF Nu-7 Hammer Down 的一部分；许可证见仓库根目录 LICENSE。
+-- This file is part of MTF Nu-7 Hammer Down; see the LICENSE file in the repository root.
 
 --[[=====================================================================
-	MTF HD · 挂载入口 —— Z-City 扩展（非独立插件）
+	MTF HD - mount entry point: a Z-City addon (not standalone)
 	----------------------------------------------------------------------
-	前置：zcity本体 (3657285193)、zcity content (3657294321)
-	模型 / 武器 / 装备不在此处处理，全部见 lua/mtfhd/sh_mtfhd.lua 的接口区。
+	Requires: zcity base (3657285193), zcity content (3657294321)
+	Models / weapons / equipment are not handled here; see the interface section of lua/mtfhd/sh_mtfhd.lua.
 	----------------------------------------------------------------------
-	客户端时序：autorun 在连服前就执行，模块文件要等 AddCSLuaFile 到达，
-	故先轮询等文件到齐，再一次性 include（避免静默失败/重复注册）。
+	Client timing: autorun runs before the client connects, and the module files only arrive via AddCSLuaFile,
+	so poll until the files are present, then include them once (avoids silent failure / double registration).
 =====================================================================]]
 
 MTFHD = MTFHD or {}
 
 local REQUIRED_ADDONS = {
-	-- marker = 该插件内部一定会有的文件：文件夹安装的新版 Z-City 不在
-	-- engine.GetAddons() 里（工坊编号也可能变），用文件做兜底判断
+	-- marker = a file that always exists inside that addon: a folder-installed Z-City is not
+	-- listed in engine.GetAddons() (the workshop id may also change), so fall back to the file check
 	["zcity本体"]     = { wsid = "3657285193", marker = "lua/homigrad/playerclass/sh_tier_0.lua" },
 	["zcity content"] = { wsid = "3657294321", marker = "materials/overlays/ba_gasmask.vmt" },
 }
 
--- 加载顺序（不要乱）：
---   1) 所有兵种文件 mtfhd/soldiers/*.lua（每个兵种一个文件，自动收集）
---   2) 护甲机制 → 职业机制 → 夜视仪 → 语音
--- ★ 兵种文件必须在机制文件之前：机制文件加载时就要读 MTFHD.SOLDIERS / ARMOR_DEFS
+-- Load order (do not reorder):
+--   1) all soldier files mtfhd/soldiers/*.lua (one file per class, collected automatically)
+--   2) armor mechanics -> class mechanics -> NVG -> voice
+-- * Soldier files must come before the mechanics: mechanics read MTFHD.SOLDIERS / ARMOR_DEFS at load time
 local function GetLoadFiles()
 	local list = {}
 
@@ -33,14 +33,14 @@ local function GetLoadFiles()
 		list[#list + 1] = "mtfhd/soldiers/" .. name
 	end
 
-	list[#list + 1] = "mtfhd/sh_mtfhd_armor.lua" -- 护甲机制（注册 hg.armor）
-	list[#list + 1] = "mtfhd/sh_mtfhd.lua"       -- 职业机制（注册职业 + 体质 + 装备）
-	list[#list + 1] = "mtfhd/sh_mtfhd_gear.lua"  -- 夜视仪
-	list[#list + 1] = "mtfhd/sh_mtfhd_voice.lua" -- 语音
+	list[#list + 1] = "mtfhd/sh_mtfhd_armor.lua" -- armor mechanics (registers hg.armor)
+	list[#list + 1] = "mtfhd/sh_mtfhd.lua"       -- class mechanics (classes + physique + loadout)
+	list[#list + 1] = "mtfhd/sh_mtfhd_gear.lua"  -- NVG
+	list[#list + 1] = "mtfhd/sh_mtfhd_voice.lua" -- voice
 	return list
 end
 
--- 检测 Workshop 编号是否已挂载（双端通用）
+-- Check whether a Workshop id is mounted (works on both realms)
 local function IsWorkshopMounted(wsid)
 	wsid = tostring(wsid)
 
@@ -61,7 +61,7 @@ local function IsWorkshopMounted(wsid)
 	return false
 end
 
--- 前置是否可用：工坊已挂载，或文件真的在了（文件夹安装 / 新版改了工坊编号）
+-- Requirement available: mounted in the workshop, or the file really exists (folder install / changed workshop id)
 local function IsAddonPresent(req)
 	if IsWorkshopMounted(req.wsid) then return true end
 	return req.marker ~= nil and file.Exists(req.marker, "GAME")
@@ -77,10 +77,10 @@ local function GetMissingRequirements()
 	return missing
 end
 
--- 模块文件是否都已就位 + Z-City 职业 API 是否可用
+-- All module files present + Z-City class API available
 local function AllReady()
-	-- ★ 兵种文件是动态收集的：客户端文件还没到齐时 file.Find 会返回空，
-	--   这时必须先等，否则会在"没有兵种配置"的情况下把机制文件加载掉
+	-- * Soldier files are collected dynamically: file.Find returns empty until the client has them,
+	--   so wait first; otherwise the mechanics would load with no soldier configs at all
 	local soldiers = file.Find("mtfhd/soldiers/*.lua", "LUA")
 	if not soldiers or #soldiers == 0 then
 		return false, "mtfhd/soldiers/*.lua"
@@ -109,7 +109,7 @@ local function DoLoad()
 	local loadFiles = GetLoadFiles()
 	for _, path in ipairs(loadFiles) do
 		if SERVER then AddCSLuaFile(path) end
-		-- 每个模块独立 pcall：单个模块报错不中断整包
+		-- pcall each module: one failing module must not abort the whole addon
 		local ok2, err = pcall(include, path)
 		if not ok2 then
 			ErrorNoHalt("[MTFHD] 模块加载失败: " .. path .. " -> " .. tostring(err) .. "\n")
@@ -150,7 +150,7 @@ if SERVER then
 		end)
 	end
 else
-	-- 客户端：等文件到齐 + 职业 API 可用，每 2 秒查一次，最多 120 秒
+	-- Client: wait for files + class API, check every 2 seconds, up to 120 seconds
 	local tries = 0
 	timer.Create("MTFHD_ClientLoad", 2, 60, function()
 		tries = tries + 1

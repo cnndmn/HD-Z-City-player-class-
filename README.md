@@ -12,8 +12,8 @@
 
 | 注册键 | 显示名 | 模型 | 主 / 副武器 | 躯干 / 头部护甲 | 钝伤 / 冲击保留 |
 |---|---|---|---|---|---|
-| `MTFNU7Soldier` | MTF NU7 HD Soldier | Nu-7 Autorifleman | M4A1 / Glock 26 | 13.9 / 10.5 | 0.70 / 0.70 |
-| `MTFNU7MachineGunner` | MTF NU7 HD Machine Gunner | Nu-7 Exo | M249 / Glock 26 | 14.4 / 13 | 0.60 / 0.60 |
+| `MTFNU7Soldier` | MTF NU7 HD Soldier | Nu-7 Autorifleman | M4A1 / Glock 26 | 13.9 / 11 | 0.70 / 0.70 |
+| `MTFNU7MachineGunner` | MTF NU7 HD Machine Gunner | Nu-7 Exo | M249 / Glock 26 | 14.4 / 13.6 | 0.60 / 0.60 |
 | `MTFNU7Commander` | MTF NU7 HD Commander | Nu-7 Officer | Desert Eagle / — | 13.9 / **无甲** | 0.70 / 0.70 |
 
 ### 系统
@@ -53,8 +53,8 @@
 启动时控制台会打印各兵种护甲加载情况：
 
 ```
-[MTFHD] 护甲已加载 MTFNU7Soldier：头部 10.5 / 其余 13.9，钝伤吸收 30%
-[MTFHD] 护甲已加载 MTFNU7MachineGunner：头部 13 / 其余 14.4，钝伤吸收 40%
+[MTFHD] 护甲已加载 MTFNU7Soldier：头部 11 / 其余 13.9，钝伤吸收 30%
+[MTFHD] 护甲已加载 MTFNU7MachineGunner：头部 13.6 / 其余 14.4，钝伤吸收 40%
 [MTFHD] 护甲已加载 MTFNU7Commander：头部 0 / 其余 13.9，钝伤吸收 30%
 ```
 
