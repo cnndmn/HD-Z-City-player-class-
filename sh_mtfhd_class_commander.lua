@@ -45,10 +45,10 @@ MTFHD.SOLDIERS["MTFNU7Commander"] = {
 
 	-- Physique (vanilla defaults are all 1)
 	PHY = {
-		SPEED_MUL     = 1.1,  -- speed +10%
+	SPEED_MUL     = 1.09, -- speed +9%
 		BLEEDINGMUL   = 0.85, -- bleeding rate -15%
 		LEGSTRENGTH   = 1.24, -- leg strength +24%
-		STAMINA_REGEN = 1.08, -- stamina regen +8%
+	STAMINA_REGEN = 1.06, -- stamina regen +6%
 		PAINMUL       = 0.85, -- pain resistance: new pain x0.85
 		RECOILMUL     = 0.80, -- recoil -20%
 		MELEE_SPEED   = 1.22, -- melee attack speed x1.22

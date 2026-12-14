@@ -45,10 +45,10 @@ MTFHD.SOLDIERS["MTFNU7MachineGunner"] = {
 
 	-- Physique (vanilla defaults are all 1)
 	PHY = {
-	SPEED_MUL     = 1.06, -- speed +6%
+	SPEED_MUL     = 1.04, -- speed +4%
 		BLEEDINGMUL   = 0.80, -- bleeding rate -20%
 		LEGSTRENGTH   = 1.5,  -- leg strength +50%
-	STAMINA_REGEN = 1.12, -- stamina regen +12%
+	STAMINA_REGEN = 1.04, -- stamina regen +4%
 		PAINMUL       = 0.80, -- pain resistance: new pain x0.80
 		RECOILMUL     = 0.70, -- recoil -30%
 		MELEE_SPEED   = 1.11, -- melee attack speed x1.11

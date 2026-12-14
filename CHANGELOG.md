@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-14 (c)
+
+- Physique final: Soldier speed 1.08 / stamina 1.05; MachineGunner speed 1.04 / stamina 1.04; Commander speed 1.09 / stamina 1.06
+
+## 2026-12-14 (b)
+
+- Physique: Soldier speed 1.08 / stamina 1.1; MachineGunner speed 1.04 / stamina 1.08; Commander speed 1.09 / stamina 1.11
+
 ## 2026-12-14
 
 - 全部代码注释改为英文（便于外部开发者阅读），代码逻辑与数值未改动
