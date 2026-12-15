@@ -1,5 +1,43 @@
 # Changelog
 
+## 2026-12-15 (h)
+
+- Penetrated shots no longer get the blunt damage reduction (Soldier 0.70 / Commander 0.69 / Machine Gunner 0.60); only the impact-force scaling applies on penetration. Blocked shots still get blunt + impact. Pre-hook predicts penetration with the same formula, MTFHDProtect undoes / ensures blunt on a mismatch
+
+## 2026-12-15 (g)
+
+- Commander blunt / impact unified at 0.69 (Soldier stays 0.70 / 0.70; Machine Gunner stays 0.60 / 0.60)
+
+## 2026-12-15 (f)
+
+- Removed the blocked / penetrated damage multipliers (0.60 / 0.80) from the armor system: blunt absorption and impact-force scaling now apply on both blocked and penetrated hits (impact scaled once per shot); no extra damage multiplier is applied after penetration
+- Welding Mask plate sync now uses the class impact value for both ProtectionDamageMul and PenetratedDamageMul (no separate 0.6 / 0.8)
+
+## 2026-12-15 (e)
+
+- Restored the mask visual logic: Soldier facewear / face_shield bodygroup toggles (gas mask removed -> facewear 1; Welding Mask worn -> face_shield 0), hidden Welding Mask body render via network flag + client RenderOnBody wrapper, Unwear and Entity:SyncArmor hooks
+
+## 2026-12-15 (d)
+
+- Soldier face protection redefined: gas mask = 5.9 (blunt / impact per head values); Welding Mask (ent_new_armor_mask2) = 11 (per-instance plate synced 11 / 0.6 / 0.8); no mask = 0 and no blunt / impact reduction; the gas-mask face layer steps aside while the Welding Mask is worn
+- Removed the mask bodygroup / appearance-hiding visual logic (soldier facewear / face_shield toggles, RenderOnBody wrapper) as requested
+
+## 2026-12-15 (c)
+
+- Removed the .357-only restriction for the Soldier face plate (misread earlier): the Soldier face plate now uses protection 11 and the normal blunt / impact flow for every ammo type, same as the Machine Gunner face plate (9.6); both still require the gas mask to be worn
+
+## 2026-12-15 (b)
+
+- Machine Gunner face plate protection value 13.6 -> 9.6 (other gunner head plates stay 13.6)
+
+## 2026-12-15
+
+- Machine Gunner face plate added: uses the gunner head armor blunt / impact values for all ammo types (while the gas mask is worn); Soldier face plate keeps the .357-only rule (def.face357); Commander unchanged (core armor data)
+
+- Distributed head armor: head plates are now top / back / both ears (layout follows the core SWAT Balistic Helmet); Soldier gets a face plate that only blocks .357 Magnum and only while the gas mask is worn
+- Mask linkage: Soldier taking off the gas mask switches model bodygroup facewear to 1; wearing the Steel Welding Mask hides its appearance (per-instance net flag + client RenderOnBody wrapper), switches face_shield to 0, and syncs its protection / damage / impact multipliers to the Soldier head armor values (per-instance plate copy, other players unaffected)
+- Fixed scripted entity wrapping: scripted_ents.Get returns a copy, now uses GetStored(name).t so the equipment Wear / RenderOnBody overrides actually apply
+
 ## 2026-12-14 (c)
 
 - Physique final: Soldier speed 1.08 / stamina 1.05; MachineGunner speed 1.04 / stamina 1.04; Commander speed 1.09 / stamina 1.06

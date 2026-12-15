@@ -100,7 +100,7 @@ MTFHD.SOLDIERS["MTFNU7MachineGunner"] = {
 
 --=====================================================================
 -- 2) Armor zones and values
---    Protected zones: head (incl. face) + torso (chest / upper abdomen / lower abdomen / pelvis front+back)
+--    Protected zones: head (top / back / ears) + torso (chest / upper abdomen / lower abdomen / pelvis front+back)
 --    No upper arms; forearms / thighs / hands have no plates by design
 --    Entry: { armorId, strength, offset in bone space, angle in bone space, half size, debug color,
 --                     true, protection of this plate, dedupe tag }
@@ -110,20 +110,23 @@ MTFHD.ARMOR_DEFS["MTFNU7MachineGunner"] = {
 	headId  = "mtfhd_helmet_gunner",
 
 	rating     = 14.4, -- torso / neck / abdomen / pelvis
-	headRating = 13.6, -- head (incl. face, single box)
+	headRating = 13.6, -- head (top / back / ears)
 	blunt      = 0.60, -- blunt absorption 40% (60% damage kept)
 	impact     = 0.60, -- impact force kept 60% (same as blunt)
-
-	-- Aligned with vanilla new armor (ent_new_armor_* defaults): 60% when blocked / 80% when penetrated
-	protectedMul  = 0.60,
-	penetratedMul = 0.80,
 
 	face = "mask2",
 	ears = "headphones1",
 
 	layers = {
+		-- Head protection is DISTRIBUTED (same idea as the base SWAT Balistic Helmet, ent_new_armor_helmet5):
+		--   top of the head / back of the head / both ears. No single full-head box any more.
 		["ValveBiped.Bip01_Head1"] = {
-			{ "mtfhd_helmet_gunner", 1, Vector(3, -1.5, 0), Angle(0, 0, 0), Vector(7, 7, 5), YELLOW, true, 13.6, "gunner_head" },
+			{ "mtfhd_helmet_gunner", 1, Vector(7.8, -1.5, 0), Angle(0, 0, 0), Vector(1, 3.5, 3.5), YELLOW, true, 13.6, "gunner_head_top" },
+			{ "mtfhd_helmet_gunner", 1, Vector(4.5, 3, 0), Angle(0, 0, 0), Vector(4, 1, 3.5), YELLOW, true, 13.6, "gunner_head_back" },
+			{ "mtfhd_helmet_gunner", 1, Vector(5.8, -3.5, 3.5), Angle(0, 15, 0), Vector(1.8, 2, 1), YELLOW, true, 13.6, "gunner_head_ear_l" },
+			{ "mtfhd_helmet_gunner", 1, Vector(5.8, -3.5, -3.5), Angle(0, 15, 0), Vector(1.8, 2, 1), YELLOW, true, 13.6, "gunner_head_ear_r" },
+			-- Face plate (gas mask): uses the gunner's head armor blunt / impact values for every ammo type
+			{ "mtfhd_helmet_gunner", 1, Vector(3.5, -4.5, 0), Angle(0, 0, 0), Vector(5, 2.5, 3.5), GOLD, true, 9.6, "gunner_face" },
 		},
 		["ValveBiped.Bip01_Neck1"] = {
 			{ "mtfhd_helmet_gunner", 1, Vector(0, 0, 0), Angle(0, 0, 0), Vector(4, 4, 4), YELLOW, true, 14.4, "gunner_neck" },

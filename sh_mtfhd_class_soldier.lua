@@ -46,6 +46,14 @@ MTFHD.SOLDIERS["MTFNU7Soldier"] = {
 		holsters_left  = 1,
 	},
 
+	-- Bodygroup toggles for the mask design (see MTFHD.UpdateMaskBodygroups)
+	--   gas     : facewear    -> gas mask taken off = removed value (screenshot: 1)
+	--   welding : face_shield -> new Welding Mask worn = worn value (screenshot: 0)
+	BODYGROUP_MASK = {
+		gas     = { name = "facewear",    worn = 0, removed = 1 },
+		welding = { name = "face_shield", worn = 0, removed = 1 },
+	},
+
 	-- Physique (vanilla defaults are all 1)
 	PHY = {
 	SPEED_MUL     = 1.08, -- speed +8%
@@ -98,12 +106,16 @@ MTFHD.SOLDIERS["MTFNU7Soldier"] = {
 		head  = "mtfhd_helmet_soldier",
 		face  = "mask2",        -- gas mask (vanilla gas immunity only checks mask2)
 		ears  = "headphones1",  -- headset
+
+		-- face slot whitelist (extra items allowed on top of face; other face-slot items are rejected)
+		--   "ent_new_armor_mask2" = new equipment entity "Steel Welding Mask" (see the welding mask handling)
+		faceExtra = { "ent_new_armor_mask2" },
 	},
 }
 
 --=====================================================================
 -- 2) Armor zones and values
---    Layout: head (incl. face) / neck / chest / upper abdomen / lower abdomen / upper arms / pelvis front+back
+--    Layout: head (top / back / ears) + face (gas mask) / neck / chest / upper abdomen / lower abdomen / upper arms / pelvis front+back
 --    Entry: { armorId, strength, offset in bone space, angle in bone space, half size, debug color,
 --                     true, protection of this plate, dedupe tag }
 --=====================================================================
@@ -112,20 +124,24 @@ MTFHD.ARMOR_DEFS["MTFNU7Soldier"] = {
 	headId  = "mtfhd_helmet_soldier",
 
 	rating     = 13.9, -- torso / neck / abdomen / upper arms / pelvis
-	headRating = 11,   -- head (incl. face, single box)
+	headRating = 11,   -- head (top / back / ears)
 	blunt      = 0.70, -- blunt absorption 30% (70% damage kept)
 	impact     = 0.70, -- impact force kept 70% (same as blunt)
-
-	-- Aligned with vanilla new armor (ent_new_armor_* defaults): 60% when blocked / 80% when penetrated
-	protectedMul  = 0.60,
-	penetratedMul = 0.80,
 
 	face = "mask2",
 	ears = "headphones1",
 
 	layers = {
+		-- Head protection is DISTRIBUTED (same idea as the base SWAT Balistic Helmet, ent_new_armor_helmet5):
+		--   top of the head / back of the head / both ears. No single full-head box any more.
 		["ValveBiped.Bip01_Head1"] = {
-			{ "mtfhd_helmet_soldier", 1, Vector(3, -1.5, 0), Angle(0, 0, 0), Vector(7, 7, 5), YELLOW, true, 11, "soldier_head" },
+			{ "mtfhd_helmet_soldier", 1, Vector(7.8, -1.5, 0), Angle(0, 0, 0), Vector(1, 3.5, 3.5), YELLOW, true, 11, "soldier_head_top" },
+			{ "mtfhd_helmet_soldier", 1, Vector(4.5, 3, 0), Angle(0, 0, 0), Vector(4, 1, 3.5), YELLOW, true, 11, "soldier_head_back" },
+			{ "mtfhd_helmet_soldier", 1, Vector(5.8, -3.5, 3.5), Angle(0, 15, 0), Vector(1.8, 2, 1), YELLOW, true, 11, "soldier_head_ear_l" },
+			{ "mtfhd_helmet_soldier", 1, Vector(5.8, -3.5, -3.5), Angle(0, 15, 0), Vector(1.8, 2, 1), YELLOW, true, 11, "soldier_head_ear_r" },
+			-- Face plate (gas mask): protection 5.9, same blunt / impact flow as the other head plates; needs the gas mask worn.
+			--   The new Ballistic/Welding Mask (ent_new_armor_mask2) replaces this face plate with protection 11.
+			{ "mtfhd_helmet_soldier", 1, Vector(3.5, -4.5, 0), Angle(0, 0, 0), Vector(5, 2.5, 3.5), GOLD, true, 5.9, "soldier_face" },
 		},
 		["ValveBiped.Bip01_Neck1"] = {
 			{ "mtfhd_helmet_soldier", 1, Vector(0, 0, 0), Angle(0, 0, 0), Vector(4, 4, 4), YELLOW, true, 13.9, "soldier_neck" },

@@ -116,12 +116,8 @@ MTFHD.ARMOR_DEFS["MTFNU7Commander"] = {
 
 	rating     = 13.9, -- torso / neck / abdomen / upper arms / pelvis (same as Soldier)
 	headRating = 0,    -- head has no protection
-	blunt      = 0.70, -- blunt absorption 30% (70% damage kept, same as Soldier)
-	impact     = 0.70, -- impact force kept 70% (same as blunt)
-
-	-- Aligned with vanilla new armor (ent_new_armor_* defaults): 60% when blocked / 80% when penetrated
-	protectedMul  = 0.60,
-	penetratedMul = 0.80,
+	blunt      = 0.69, -- blunt absorption 31% (69% damage kept)
+	impact     = 0.69, -- impact force kept 69% (same as blunt)
 
 	face = "mask2",
 	ears = "headphones1",

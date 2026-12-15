@@ -177,10 +177,39 @@ if SERVER then
 	-- Memoized by ammoID: each ammo type is looked up only once.
 	local penCache = {}
 
+	-- Face plate eligibility (gas mask worn) ---------------------------------
+	-- A layer is the "face" plate when its dedupe tag ends with "_face".
+	local function IsFaceLayer(organ)
+		if type(organ) ~= "table" then return false end
+		local tag = organ[9]
+		return type(tag) == "string" and string.sub(tag, -5) == "_face"
+	end
+
+	-- Face protection only when: the class defines a face item and that item is worn.
+	--   Every ammo type is blocked like the other head plates, using the class's own blunt / impact values.
+	--   While the new Welding Mask (ent_new_armor_mask2) is worn, its own base-game plate
+	--   (protection 11, synced on wear) handles the face and the classic gas-mask layer (5.9) steps aside.
+	local function FaceProtectionAllowed(owner, def)
+		if not (def and def.face) then return false end
+		local armors = owner and owner.armors
+		if not armors or armors["face"] ~= def.face then return false end
+
+		if owner.GetEquipmentBySlot then
+			local occ = owner:GetEquipmentBySlot(ZC_ARMOR_SLOT_FACE or 5)
+			if IsValid(occ) and occ.GetClass and occ:GetClass() == "ent_new_armor_mask2" then
+				return false
+			end
+		end
+
+		return true
+	end
+
 	-- Per-shot bookkeeping: "this shot was blocked by armor" (key = dmgInfo, weak keys; full-auto shots are independent)
 	local blockedHits = setmetatable({}, { __mode = "k" })
-	-- Per-shot bookkeeping: "this shot already had its damage multiplier applied" (only once when several layers overlap)
+	-- Per-shot bookkeeping: "this shot already had its impact force scaled" (only once when several layers overlap)
 	local scaledHits = setmetatable({}, { __mode = "k" })
+	-- Per-shot bookkeeping: "this shot had the blunt damage reduction applied in PreHomigradDamage"
+	local bluntApplied = setmetatable({}, { __mode = "k" })
 
 	-- Hit effect: throttled per player (at most once every 0.06 seconds)
 	--   Every shot in full-auto still gets resolved, but the effect/impact sound won't flood the screen (no resolution is skipped).
@@ -231,6 +260,9 @@ if SERVER then
 		local def = MTFHD.ARMOR_BY_ID[armorID]
 		local fallback = def and (def.rating or 10) or 10
 
+		-- Face plate (gas mask): only active while the gas mask is worn
+		if IsFaceLayer(organ) and not FaceProtectionAllowed(owner, def) then return 0 end
+
 		-- Use the protection value of whichever layer was hit (organ[8] is written by us)
 		local rating = (organ and organ[8]) or fallback
 		if type(rating) ~= "number" then
@@ -263,14 +295,23 @@ if SERVER then
 			end
 		end
 
-		-- Penetrated: matches the base game's new armor (sv_equipment.lua protec):
-		--   on penetration it also applies PenetratedDamageMul once, then lets the bullet through.
+		-- Impact force: scaled once per shot on BOTH blocked and penetrated hits
+		--   (blunt absorption already happened in PreHomigradDamage; no extra damage multiplier here).
+		if not scaledHits[dmgInfo] then
+			scaledHits[dmgInfo] = true
+			local impactMul = def and (def.impact or def.blunt) or 0.4
+			dmgInfo:SetDamageForce(dmgInfo:GetDamageForce() * impactMul)
+		end
+
+		-- Penetrated: just let the bullet through (no extra damage multiplier)
 		if prot < 0 then
-			blockedHits[dmgInfo] = nil
-			if def and def.penetratedMul and not scaledHits[dmgInfo] then
-				scaledHits[dmgInfo] = true
-				dmgInfo:ScaleDamage(def.penetratedMul)
+			-- Penetrated shots must NOT keep the blunt damage reduction:
+			--   if the pre-hook predicted "blocked" (different plate picked) undo it here.
+			if bluntApplied[dmgInfo] and def and def.blunt and def.blunt > 0 then
+				dmgInfo:ScaleDamage(1 / def.blunt)
+				bluntApplied[dmgInfo] = nil
 			end
+			blockedHits[dmgInfo] = nil
 			return 0
 		end
 
@@ -280,21 +321,17 @@ if SERVER then
 		blockedHits[dmgInfo] = true
 		dmgInfo:SetDamageType(DMG_CLUB)
 
-		-- ★ Matches the base game's new armor (ProtectionDamageMul of ent_new_armor_*):
-		--   when not penetrated, applies protectedMul once (only once per shot).
-		if def and def.protectedMul and not scaledHits[dmgInfo] then
-			scaledHits[dmgInfo] = true
-			dmgInfo:ScaleDamage(def.protectedMul)
+		-- Blocked shots always get the blunt damage reduction
+		--   (normally already applied in PreHomigradDamage; this covers a prediction mismatch)
+		if not bluntApplied[dmgInfo] and def and def.blunt then
+			dmgInfo:ScaleDamage(def.blunt)
 		end
+		bluntApplied[dmgInfo] = nil
 
-		-- ★ Legacy field support: blockedKeep still works (it multiplies after protectedMul)
+		-- ★ Legacy field support: blockedKeep still works (extra damage multiplier when blocked)
 		if def and def.blockedKeep then
 			dmgInfo:ScaleDamage(def.blockedKeep)
 		end
-
-		-- Not penetrated: impact force is scaled by the class's impact value (same as blunt; falls back to 0.4 when unset)
-		local impactMul = def and (def.impact or def.blunt) or 0.4
-		dmgInfo:SetDamageForce(dmgInfo:GetDamageForce() * impactMul)
 		return 0.9
 	end
 
@@ -320,7 +357,8 @@ if SERVER then
 	end
 
 	--=================================================================
-	-- Blunt absorption pre-resolution: only applies to bullets whose "hit point falls inside a layer"
+	-- Blunt absorption pre-resolution: only for bullets that will be BLOCKED by a layer (predicted here with the
+	--   same formula as MTFHDProtect; penetrated shots skip blunt and only get the impact-force reduction).
 	--   The base game's sv_input.lua:612 calls this hook -> :615 snapshots GetDamage() into dmg_before
 	--   -> the reduction must happen before the snapshot, otherwise bleeding / pain / shock all derive from the unreduced value.
 	--   ★ hitgroup is unreliable in this build, and the arm hitgroup also covers forearms / hands;
@@ -330,14 +368,15 @@ if SERVER then
 	local localAng = Angle(0, 0, 0)
 	local HIT_TOL = 2 -- a hit point within 2 units outside the layer surface also counts, avoiding missed edge cases
 
-	local function HitProtectedBone(ply, def, dmgInfo)
-		if not def or not def.layers then return false end
+	-- Returns the armor id and that layer's protection value when the hit point falls inside a layer
+	local function HitProtectedLayer(ply, def, dmgInfo)
+		if not def or not def.layers then return end
 
 		local body = hg.GetCurrentCharacter and hg.GetCurrentCharacter(ply) or ply
-		if not IsValid(body) then return false end
+		if not IsValid(body) then return end
 
 		local armors = ply.armors
-		if not armors then return false end
+		if not armors then return end
 
 		local dmgPos = dmgInfo:GetDamagePosition()
 		for boneName, layers in pairs(def.layers) do
@@ -352,14 +391,19 @@ if SERVER then
 							if math.abs(localPos.x - offset.x) <= halfSize.x + HIT_TOL
 								and math.abs(localPos.y - offset.y) <= halfSize.y + HIT_TOL
 								and math.abs(localPos.z - offset.z) <= halfSize.z + HIT_TOL then
-								return true
+								-- face plate only counts while the gas mask is worn
+								if IsFaceLayer(layer) then
+									if FaceProtectionAllowed(ply, def) then return armorID, layer[8] end
+								else
+									return armorID, layer[8]
+								end
 							end
 						end
 					end
 				end
 			end
 		end
-		return false
+		return
 	end
 
 	hook.Add("PreHomigradDamage", "MTFHD_ArmorBlunt", function(ply, dmgInfo)
@@ -370,9 +414,22 @@ if SERVER then
 		if not def then return end
 		-- Skin check: if the current model isn't this pack's Nu-7 -> no blunt absorption
 		if MTFHD.IsActive and not MTFHD.IsActive(ply) then return end
-		if not HitProtectedBone(ply, def, dmgInfo) then return end
+
+		local armorID, rating = HitProtectedLayer(ply, def, dmgInfo)
+		if not armorID then return end
+
+		-- Predict penetration with the same formula as MTFHDProtect:
+		--   penetrated (prot < 0) -> no blunt damage reduction, only impact force is reduced (in MTFHDProtect)
+		local pen = GetPenetration(dmgInfo)
+		local health = ply.armors_health and ply.armors_health[armorID] or 1
+		local effRating = tonumber(rating) or def.rating or 10
+		if (effRating - pen) * health < 0 then
+			bluntApplied[dmgInfo] = nil
+			return
+		end
 
 		dmgInfo:ScaleDamage(def.blunt or 1)
+		bluntApplied[dmgInfo] = true
 	end)
 
 	--=================================================================
@@ -388,7 +445,10 @@ if SERVER then
 
 	-- Clean up per-shot flags: HomigradDamage runs after wound resolution so it always fires; the weak table is an extra leak guard
 	hook.Add("HomigradDamage", "MTFHD_BlockedCleanup", function(ply, dmgInfo)
-		if dmgInfo then blockedHits[dmgInfo] = nil end
+		if dmgInfo then
+			blockedHits[dmgInfo] = nil
+			bluntApplied[dmgInfo] = nil
+		end
 	end)
 
 	--=================================================================

@@ -155,6 +155,7 @@ function MTFHD.ApplyAppearance(ply)
 	ply:SetModel(cfg.MODEL)
 	ply:SetSubMaterial() -- clear the cloth material left behind by the random model
 	MTFHD.ApplyBodygroups(ply)
+	if MTFHD.UpdateMaskBodygroups then MTFHD.UpdateMaskBodygroups(ply) end
 end
 
 -- Look up the class config by model (for non-player entities such as corpses / ragdolls)
@@ -175,6 +176,63 @@ function MTFHD.ApplyBodygroups(ent, cfg)
 	for _, bg in ipairs(ent:GetBodyGroups()) do
 		local v = want[bg.name]
 		if v then ent:SetBodygroup(bg.id, v) end
+	end
+end
+
+-- Actual ENT table of a scripted entity class:
+--   scripted_ents.GetStored(name).t is the live table; scripted_ents.Get() returns a copy (wrapping the copy has no effect)
+function MTFHD.GetEntTable(class)
+	if not scripted_ents then return end
+	if scripted_ents.GetStored then
+		local stored = scripted_ents.GetStored(class)
+		if stored and stored.t then return stored.t end
+	end
+	return scripted_ents.Get and scripted_ents.Get(class)
+end
+
+-- Bodygroup id lookup by name, cached per model (facewear / face_shield etc.)
+local bodygroupIds = {}
+local function SetBodygroupByName(ent, name, value)
+	if not IsValid(ent) or not name then return end
+
+	local model = ent:GetModel()
+	local ids = bodygroupIds[model]
+	if not ids then
+		ids = {}
+		for _, bg in ipairs(ent:GetBodyGroups()) do ids[bg.name] = bg.id end
+		bodygroupIds[model] = ids
+	end
+
+	local id = ids[name]
+	if id == nil then return end
+	if ent:GetBodygroup(id) == value then return end
+	ent:SetBodygroup(id, value)
+end
+
+-- Mask design bodygroup toggles (only classes that define cfg.BODYGROUP_MASK, currently Soldier):
+--   gas     : gas mask taken off  -> facewear = removed value (screenshot: facewear 1)
+--   welding : Welding Mask worn   -> face_shield = worn value (screenshot: face_shield 0)
+function MTFHD.UpdateMaskBodygroups(ply)
+	if not IsValid(ply) or not ply:IsPlayer() then return end
+
+	local cfg = MTFHD.SoldierCfg(ply)
+	local map = cfg and cfg.BODYGROUP_MASK
+	if not map then return end
+	if not ply:Alive() then return end
+	if cfg.MODEL and ply:GetModel() ~= cfg.MODEL then return end
+
+	if map.gas then
+		local worn = ply.armors and cfg.ARMOR and ply.armors["face"] == cfg.ARMOR.face
+		SetBodygroupByName(ply, map.gas.name, worn and map.gas.worn or map.gas.removed)
+	end
+
+	if map.welding then
+		local welding = false
+		if ply.GetEquipmentBySlot then
+			local occ = ply:GetEquipmentBySlot(ZC_ARMOR_SLOT_FACE or 5)
+			welding = IsValid(occ) and occ.GetClass and occ:GetClass() == "ent_new_armor_mask2"
+		end
+		SetBodygroupByName(ply, map.welding.name, welding and map.welding.worn or map.welding.removed)
 	end
 end
 
@@ -274,6 +332,8 @@ function MTFHD.GiveGear(ply)
 			hg.AddArmor(ply, name) -- SyncArmor is already done internally
 		end
 	end
+
+	if MTFHD.UpdateMaskBodygroups then MTFHD.UpdateMaskBodygroups(ply) end
 end
 
 --=====================================================================
@@ -515,13 +575,50 @@ if SERVER then
 	local function RestrictNewFaceWear()
 		if MTFHD.EquipWearWrapped then return end
 
-		local base = scripted_ents and scripted_ents.Get and scripted_ents.Get("ent_zcity_equipment_base")
+		local base = MTFHD.GetEntTable and MTFHD.GetEntTable("ent_zcity_equipment_base")
 		if not (base and isfunction(base.Wear)) then return end
 
 		MTFHD.EquipWearWrapped = true
 
 		local nativeWear = base.Wear
+		local nativeUnwear = base.Unwear
 		local FACE_SLOT = ZC_ARMOR_SLOT_FACE or 5
+
+		-- Welding Mask (Steel Welding Mask, ent_new_armor_mask2) handling for our soldier:
+		--   · hide its appearance (net flag checked by the client RenderOnBody wrapper)
+		--   · copy its plate table per instance and sync the values to the wearing class's head armor
+		--     (the shared ENT plate table is never mutated, so other players keep the vanilla values)
+		--   · face_shield bodygroup 1 -> 0 via MTFHD.UpdateMaskBodygroups
+		local function ApplyWeldingMask(ent, ply)
+			if not IsValid(ent) or not IsValid(ply) then return end
+			if ent:GetClass() ~= "ent_new_armor_mask2" then return end
+
+			local cfg = MTFHD.IsActive(ply)
+			if not cfg then return end
+
+			-- only classes that whitelist the Welding Mask (currently Soldier) use the synced plate values
+			local extra = cfg.ARMOR and cfg.ARMOR.faceExtra
+			if not (istable(extra) and table.HasValue(extra, "ent_new_armor_mask2")) then return end
+
+			local def = MTFHD.ARMOR_DEFS[ply.PlayerClassName]
+			if def then
+				local plateName = (ent.PlatesLinks and ent.PlatesLinks["Front"]) or "FrontPlate"
+				local src = ent[plateName]
+				if istable(src) then
+					local plate = table.Copy(src)
+					plate.Protection = def.headRating or plate.Protection
+					-- No separate blocked / penetrated damage multiplier any more:
+					--   both use the class's impact / blunt value (same as the classic head plates).
+					local mul = def.impact or def.blunt or 1
+					plate.ProtectionDamageMul = mul
+					plate.PenetratedDamageMul = mul
+					plate.NeedPunch = false -- no view punch / tinnitus, same as our head plates
+					ent[plateName] = plate
+				end
+			end
+
+			ent:SetNWBool("MTFHD_HideRender", true)
+		end
 
 		function base.Wear(self, entUser, ...)
 			if IsValid(entUser) then
@@ -529,18 +626,54 @@ if SERVER then
 				if cfg then
 					local slots = self.SlotOccupation
 					if istable(slots) and slots[FACE_SLOT] then
-						-- Whitelist: the commander may use Balistic Mask etc.; other new equipment occupying FACE is rejected
+						-- Whitelist: commander may use Balistic Mask, soldier may use Welding Mask; other FACE gear is rejected
 						local cls = self.GetClass and self:GetClass() or ""
 						if not MTFHD.IsFaceAllowed(cfg, cls) then return end
 					end
 				end
 			end
 
-			return nativeWear(self, entUser, ...)
+			local res = nativeWear(self, entUser, ...)
+
+			if IsValid(entUser) then
+				ApplyWeldingMask(self, entUser)
+				if MTFHD.UpdateMaskBodygroups then MTFHD.UpdateMaskBodygroups(entUser) end
+			end
+
+			return res
+		end
+
+		if isfunction(nativeUnwear) then
+			function base.Unwear(self, entUser, ...)
+				local res = nativeUnwear(self, entUser, ...)
+
+				if IsValid(self) and self.SetNWBool then
+					self:SetNWBool("MTFHD_HideRender", false)
+				end
+				if IsValid(entUser) and MTFHD.UpdateMaskBodygroups then
+					MTFHD.UpdateMaskBodygroups(entUser)
+				end
+
+				return res
+			end
 		end
 	end
 	RestrictNewFaceWear()
 	timer.Simple(0, RestrictNewFaceWear) -- fallback: still wraps if the core equipment class registers later than this file
+
+	-- Classic armor equip / drop always calls Entity:SyncArmor; refresh the mask bodygroup toggles there
+	do
+		local entMeta = FindMetaTable("Entity")
+		local nativeSync = entMeta.SyncArmor
+		if isfunction(nativeSync) and not entMeta.MTFHD_SyncArmorWrapped then
+			entMeta.MTFHD_SyncArmorWrapped = true
+			function entMeta:SyncArmor(...)
+				local res = nativeSync(self, ...)
+				if MTFHD.UpdateMaskBodygroups then MTFHD.UpdateMaskBodygroups(self) end
+				return res
+			end
+		end
+	end
 
 	-- face slot fallback: some paths (other addons writing ply.armors directly, old saves, dropped-item replacement, etc.)
 	--   bypass hg.AddArmor / CanEquipArmor, so strip the wrong face item here.
@@ -589,6 +722,7 @@ if SERVER then
 
 		if ok then
 			MTFHD.ApplyBuffs(ply)
+			if MTFHD.ApplyBodygroups then MTFHD.ApplyBodygroups(ply) end
 			MTFHD.GiveGear(ply)
 			MTFHD.ZCSetName(ply)
 			if MTFHD.EnsureGear then MTFHD.EnsureGear(ply) end
@@ -711,6 +845,25 @@ end
 -- Client: warn once when the model is missing locally (subscription link; only speaks up when it's missing)
 --=====================================================================
 if CLIENT then
+	-- Hide the Welding Mask's body render for our soldiers (the server sets the net flag when it is worn)
+	do
+		local function WrapArmorRender()
+			if MTFHD.ArmorRenderWrapped then return end
+
+			local base = MTFHD.GetEntTable and MTFHD.GetEntTable("ent_zcity_armor_base")
+			if not (base and isfunction(base.RenderOnBody)) then return end
+
+			MTFHD.ArmorRenderWrapped = true
+			local nativeRender = base.RenderOnBody
+			function base.RenderOnBody(self, entDrawOn)
+				if IsValid(self) and self.GetNWBool and self:GetNWBool("MTFHD_HideRender", false) then return end
+				return nativeRender(self, entDrawOn)
+			end
+		end
+		WrapArmorRender()
+		timer.Simple(0, WrapArmorRender)
+	end
+
 	hook.Add("InitPostEntity", "MTFHD_ModelWarn", function()
 		local cfg = MTFHD.SOLDIERS[MTFHD.DEFAULT_SOLDIER]
 		if MTFHD.HasModelAddon(cfg) then return end
