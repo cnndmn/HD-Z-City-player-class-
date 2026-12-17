@@ -108,8 +108,8 @@ MTFHD.SOLDIERS["MTFNU7Soldier"] = {
 		ears  = "headphones1",  -- headset
 
 		-- face slot whitelist (extra items allowed on top of face; other face-slot items are rejected)
-		--   "ent_new_armor_mask2" = new equipment entity "Steel Welding Mask" (see the welding mask handling)
-		faceExtra = { "ent_new_armor_mask2" },
+		--   "mask3" = classic "Welding Mask" (sh_armorstuff.lua); worn = face protection 11 (see below)
+		faceExtra = { "mask3" },
 	},
 }
 
@@ -139,8 +139,8 @@ MTFHD.ARMOR_DEFS["MTFNU7Soldier"] = {
 			{ "mtfhd_helmet_soldier", 1, Vector(4.5, 3, 0), Angle(0, 0, 0), Vector(4, 1, 3.5), YELLOW, true, 11, "soldier_head_back" },
 			{ "mtfhd_helmet_soldier", 1, Vector(5.8, -3.5, 3.5), Angle(0, 15, 0), Vector(1.8, 2, 1), YELLOW, true, 11, "soldier_head_ear_l" },
 			{ "mtfhd_helmet_soldier", 1, Vector(5.8, -3.5, -3.5), Angle(0, 15, 0), Vector(1.8, 2, 1), YELLOW, true, 11, "soldier_head_ear_r" },
-			-- Face plate (gas mask): protection 5.9, same blunt / impact flow as the other head plates; needs the gas mask worn.
-			--   The new Ballistic/Welding Mask (ent_new_armor_mask2) replaces this face plate with protection 11.
+			-- Face plate (gas mask mask2): protection 5.9, same blunt / impact flow as the other head plates.
+			--   Wearing the classic Welding Mask (mask3) uses protection 11 instead (headRating) and hides its model.
 			{ "mtfhd_helmet_soldier", 1, Vector(3.5, -4.5, 0), Angle(0, 0, 0), Vector(5, 2.5, 3.5), GOLD, true, 5.9, "soldier_face" },
 		},
 		["ValveBiped.Bip01_Neck1"] = {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-17
+
+- Soldier face whitelist fixed: added classic Welding Mask mask3 (the item in the report) and removed ent_new_armor_mask2; mask3 gives face protection 11 (headRating), gas mask mask2 keeps 5.9, neither = 0 with no blunt / impact reduction
+- Mask visuals retargeted to classic mask3: hide its worn model via a client RenderArmors wrapper, face_shield -> 0 while worn, facewear -> 1 when the gas mask is removed
+- Respawn fix: PlayerDeath records the class and Player Spawn restores it when the core resets the class to none; spawn also re-applies the Nu-7 appearance (GM:PlayerSpawn re-randomizes the model) and checks only living players for skin mismatch — fixes armor disappearing after death
+
 ## 2026-12-15 (h)
 
 - Penetrated shots no longer get the blunt damage reduction (Soldier 0.70 / Commander 0.69 / Machine Gunner 0.60); only the impact-force scaling applies on penetration. Blocked shots still get blunt + impact. Pre-hook predicts penetration with the same formula, MTFHDProtect undoes / ensures blunt on a mismatch

@@ -185,23 +185,18 @@ if SERVER then
 		return type(tag) == "string" and string.sub(tag, -5) == "_face"
 	end
 
-	-- Face protection only when: the class defines a face item and that item is worn.
+	-- Face protection only when: the class defines a face item and the worn face item is whitelisted
+	--   (cfg.ARMOR.face + cfg.ARMOR.faceExtra, e.g. Soldier mask2 / mask3).
 	--   Every ammo type is blocked like the other head plates, using the class's own blunt / impact values.
-	--   While the new Welding Mask (ent_new_armor_mask2) is worn, its own base-game plate
-	--   (protection 11, synced on wear) handles the face and the classic gas-mask layer (5.9) steps aside.
 	local function FaceProtectionAllowed(owner, def)
 		if not (def and def.face) then return false end
 		local armors = owner and owner.armors
-		if not armors or armors["face"] ~= def.face then return false end
-
-		if owner.GetEquipmentBySlot then
-			local occ = owner:GetEquipmentBySlot(ZC_ARMOR_SLOT_FACE or 5)
-			if IsValid(occ) and occ.GetClass and occ:GetClass() == "ent_new_armor_mask2" then
-				return false
-			end
-		end
-
-		return true
+		if not armors then return false end
+		local worn = armors["face"]
+		if not worn then return false end
+		local cfg = owner.PlayerClassName and MTFHD.SOLDIERS[owner.PlayerClassName]
+		if not cfg then return false end
+		return MTFHD.IsFaceAllowed(cfg, worn)
 	end
 
 	-- Per-shot bookkeeping: "this shot was blocked by armor" (key = dmgInfo, weak keys; full-auto shots are independent)
@@ -268,6 +263,12 @@ if SERVER then
 		if type(rating) ~= "number" then
 			local item = hg.armor[placement] and hg.armor[placement][armorID]
 			rating = (item and item.protection) or fallback
+		end
+
+		-- Face layer: gas mask (mask2) keeps the layer value (5.9);
+		--   an extra whitelisted face mask (mask3 Welding Mask) uses the class headRating (11).
+		if IsFaceLayer(organ) and def and owner.armors and owner.armors["face"] ~= def.face then
+			rating = def.headRating or rating
 		end
 
 		local pen = GetPenetration(dmgInfo)
@@ -391,9 +392,14 @@ if SERVER then
 							if math.abs(localPos.x - offset.x) <= halfSize.x + HIT_TOL
 								and math.abs(localPos.y - offset.y) <= halfSize.y + HIT_TOL
 								and math.abs(localPos.z - offset.z) <= halfSize.z + HIT_TOL then
-								-- face plate only counts while the gas mask is worn
+								-- face plate only counts while a whitelisted face mask is worn
 								if IsFaceLayer(layer) then
-									if FaceProtectionAllowed(ply, def) then return armorID, layer[8] end
+									if FaceProtectionAllowed(ply, def) then
+										-- gas mask (mask2) = layer value (5.9); extra mask (mask3) = headRating (11)
+										local r = layer[8]
+										if armors["face"] ~= def.face and def.headRating then r = def.headRating end
+										return armorID, r
+									end
 								else
 									return armorID, layer[8]
 								end
